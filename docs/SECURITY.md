@@ -1,2 +1,4 @@
 # Seguridad
 Nunca registrar secretos, códigos QR, tokens ni sesiones en logs o Git. Guardar sesión con protección Windows DPAPI y ACL del usuario de ejecución. API propia, revocación desde Telegram, sin credenciales compartidas. No exponer WebDAV a LAN o Internet. Validar rutas Windows y evitar traversal; limitar tamaño de peticiones, caché y concurrencia. No usar la VPS. Respetar límites y términos de Telegram; no eludir restricciones. Usar medios propios o autorizados. Verificar dependencias y conservar avisos legales. Conservar respaldo independiente de archivos e índice. Sin borrado automático de originales. Pruebas aisladas y sin cambios en Plex productivo.
+
+Actualizador Alpha 6: sin tokens, solo repositorio fijo, HTTPS, digest de GitHub y comprobación antes de abrir EXE; no sustituye firma Authenticode. Revisar historia completa, releases, artefactos y secretos antes de cambiar visibilidad. No publicar otros repositorios ni credenciales.

@@ -26,3 +26,5 @@ Escritura WebDAV con cola local persistente por archivo y checkpoint de segmento
 La revisión adaptativa reemplaza el valor fijo de 128 MiB para segmentos nuevos: 4000/8000 bloques de 512 KiB según cuenta y configuración del servidor, copia por bloques de 1 MiB y nombre original si cabe en un documento. Se mantiene lectura parcial y compatibilidad con segmentos registrados anteriormente.
 
 Alpha 5 inicial: caché por bloques LRU y coalescencia, read-ahead VFS, reserva de disco y prioridad por documento. El límite VFS es blando; la reserva no garantiza espacio frente a procesos externos. Diagnóstico local y acceso a Releases, no actualización automática. Pendientes backup remoto, recuperación, deduplicación y scheduling.
+
+Alpha 6: descarga bajo demanda desde API pública, selección numérica de versiones alpha y verificación SHA256; instalación manual confirmada con unidad desmontada. Requiere distribución pública y firma de código pendiente.
