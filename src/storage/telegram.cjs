@@ -3,30 +3,38 @@ const {Api}=require('telegram'), bigInt=require('big-integer');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {createHash}=require('node:crypto');
 const {safeName}=require('./catalog.cjs');
-const PART=128*1024*1024, BLOCK=512*1024;
+const {segmentLimit,nextSize,copyRange}=require('./segmentation.cjs');
+const {CustomFile}=require('telegram/client/uploads');
+const BLOCK=512*1024;
 class TelegramStorage{
- constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.busy=false;this.transfer=null;this.downloads=0;this.downBytes=0;this.downSamples=[];}
+ constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.busy=false;this.transfer=null;this.downloads=0;this.downBytes=0;this.downSamples=[];this.premium=false;this.limit=segmentLimit(false);}
  static async create(client){const result=await client.invoke(new Api.channels.CreateChannel({title:'Monkey Drive',about:'Almacenamiento privado de Monkey Drive',broadcast:true}));const channel=result.chats.find(c=>c instanceof Api.Channel);if(!channel)throw Error('No se pudo crear canal');return channel.id.toString();}
- snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?transfer.mbps:0;}return {transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads};}
+ snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?transfer.mbps:0;}return {premium:this.premium,segmentLimit:this.limit,transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads};}
+ async detectLimit(){this.premium=false;this.limit=segmentLimit(false);try{const me=await this.client.getMe();this.premium=me?.premium===true;let config={};try{const r=await this.client.invoke(new Api.help.GetAppConfig({hash:0}));for(const x of r?.config?.value||[]){if(x.value instanceof Api.JsonNumber)config[x.key]=x.value.value;}}catch{}this.limit=segmentLimit(this.premium,config);}catch{}return this.limit;}
  async uploadFile(filename,group,virtualName,checkpoint={}){
  const name=virtualName||path.basename(filename);if(!safeName(name))throw Error('Nombre inválido');if(this.busy)throw Error('Transferencia en curso');
  this.busy=true;let source,dir;try{
- source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
+ await this.detectLimit();source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
  const parts=Array.isArray(checkpoint.parts)?checkpoint.parts.slice():[];let confirmed=parts.reduce((a,p)=>a+p.size,0);
- if(confirmed>stat.size)throw Error('Checkpoint inválido');
+ if(parts.some(p=>!Number.isSafeInteger(p.size)||p.size<=0||!Number.isSafeInteger(p.id)||p.id<=0)||confirmed>stat.size)throw Error('Checkpoint inválido');
  this.transfer={name,path:group,state:'subiendo',size:stat.size,bytes:confirmed,confirmed,segments:parts.length,mbps:0,updated:Date.now()};
  const started=Date.now();const initial=confirmed;
  const update=(bytes)=>{const now=Date.now();this.transfer.bytes=bytes;this.transfer.mbps=Math.max(0,(bytes-initial)*8/Math.max(1000,now-started)/1000);this.transfer.updated=now;};
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-drive-'));const hash=createHash('sha256');
  for(let offset=0;offset<stat.size;){
  const existing=offset<confirmed?parts.find((p,i)=>parts.slice(0,i).reduce((a,x)=>a+x.size,0)===offset):null;
- const size=existing?existing.size:Math.min(PART,stat.size-offset),buf=Buffer.alloc(size);let read=0;
- while(read<size){const r=await source.read(buf,read,size-read,offset+read);if(!r.bytesRead)throw Error('Archivo cambió');read+=r.bytesRead;}
- hash.update(buf);
- if(!existing){const local=path.join(dir,'segment-'+parts.length+'.bin');await fs.writeFile(local,buf);
- const msg=await this.client.sendFile(this.peer,{file:local,forceDocument:true,workers:3,parseMode:undefined,silent:true,caption:'Monkey Drive / '+group+' / '+name+' / '+parts.length,progressCallback:v=>{const n=Number(v);if(Number.isFinite(n))update(confirmed+Math.floor(Math.max(0,Math.min(1,n))*size));}});
+ const size=existing?existing.size:nextSize(stat.size-offset,this.limit);
+ if(offset+size>stat.size)throw Error('Checkpoint inválido');
+ if(existing){await copyRange(source,null,offset,size,hash);}
+ else{const whole=offset===0&&size===stat.size;
+ const local=whole?filename:path.join(dir,'segment-'+parts.length+'.bin');
+ this.transfer.state='preparando';let target;try{if(!whole)target=await fs.open(local,'wx');await copyRange(source,target,offset,size,hash);}finally{if(target)await target.close();}
+ this.transfer.state='subiendo';
+ const remoteName=whole?name:'segment-'+parts.length+'.bin';
+ const uploaded=await this.client.uploadFile({file:new CustomFile(remoteName,size,local),workers:3,maxBufferSize:1024*1024,onProgress:v=>{const n=Number(v);if(Number.isFinite(n))update(confirmed+Math.floor(Math.max(0,Math.min(1,n))*size));}});
+ const msg=await this.client.sendFile(this.peer,{file:uploaded,attributes:[new Api.DocumentAttributeFilename({fileName:remoteName})],forceDocument:true,parseMode:undefined,silent:true,caption:'Monkey Drive / '+group+' / '+name+' / '+parts.length});
  if(!msg.id||Number(msg.document?.size)!==size)throw Error('Subida no confirmada');
- parts.push({id:msg.id,size});confirmed+=size;this.transfer.confirmed=confirmed;this.transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);await fs.unlink(local);}
+ parts.push({id:msg.id,size});confirmed+=size;this.transfer.confirmed=confirmed;this.transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);if(!whole)await fs.unlink(local);}
  offset+=size;
  }
  const after=await source.stat();if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs)throw Error('Archivo cambió');

@@ -1,0 +1,7 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {segmentLimit,nextSize,copyRange}=require('../src/storage/segmentation.cjs');
+const {createHash}=require('node:crypto');
+test('límites conservadores y configuración inferior del servidor',()=>{assert.equal(segmentLimit(false),4000*524288);assert.equal(segmentLimit(true),8000*524288);assert.equal(segmentLimit(undefined),segmentLimit(false));assert.equal(segmentLimit(true,{upload_max_fileparts_premium:6000}),6000*524288);assert.equal(segmentLimit(false,{upload_max_fileparts_default:99999}),segmentLimit(false));});
+test('solo fragmenta cuando excede límite',()=>{assert.equal(nextSize(1500000000,segmentLimit(false)),1500000000);assert.equal(nextSize(4000000000,segmentLimit(true)),4000000000);assert.equal(nextSize(4000000000,segmentLimit(false)),segmentLimit(false));});
+test('copia por bloques y escrituras parciales',async()=>{const data=Buffer.alloc(2500000,7);const out=[];const source={async read(buf,o,len,pos){assert.ok(len<=1048576);return {bytesRead:data.copy(buf,o,pos,pos+len)};}};const target={async write(buf,o,len){const n=Math.min(len,123456);out.push(Buffer.from(buf.subarray(o,o+n)));return {bytesWritten:n};}};const h=createHash('sha256');await copyRange(source,target,10,2200000,h);assert.deepEqual(Buffer.concat(out),data.subarray(10,2200010));assert.equal(h.digest('hex'),createHash('sha256').update(data.subarray(10,2200010)).digest('hex'));});

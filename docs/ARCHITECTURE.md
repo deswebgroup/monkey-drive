@@ -22,3 +22,5 @@ Montaje visible para Plex, reproducción 1080p y seek correctos, reinicio sin in
 
 ## Alpha 4
 Escritura WebDAV con cola local persistente por archivo y checkpoint de segmentos confirmados. Un archivo activo, tres workers de subida, segmentos nuevos 128 MiB, lectura por bloques de 512 KiB; compatible con partes antiguas. El índice definitivo sigue publicándose al completar. Métricas de bytes de carga estimados y bytes de lectura remota. No confundir caché local con respaldo. Sin recuperación automática de temporales Alpha 3 sin manifiesto.
+
+La revisión adaptativa reemplaza el valor fijo de 128 MiB para segmentos nuevos: 4000/8000 bloques de 512 KiB según cuenta y configuración del servidor, copia por bloques de 1 MiB y nombre original si cabe en un documento. Se mantiene lectura parcial y compatibilidad con segmentos registrados anteriormente.
