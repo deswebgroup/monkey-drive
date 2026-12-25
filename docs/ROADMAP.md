@@ -1,0 +1,11 @@
+# Roadmap
+- [x] Definir alcance y arquitectura inicial.
+- [ ] Validar dependencias y licencias; registrar aplicación Telegram propia.
+- [ ] Implementar autenticación local y prueba de lectura de un documento autorizado.
+- [ ] Implementar índice y rangos; pruebas unitarias con datos sintéticos.
+- [ ] Montaje Windows y biblioteca Plex de prueba privada.
+- [ ] Transferencias verificadas, caché, recuperación y protección de sesión.
+- [ ] Propuesta visual para aprobación, interfaz y bandeja.
+- [ ] Arranque desatendido e instalador x64.
+- [ ] Pruebas reales en Lenovo; medir concurrencia, integridad, reinicio y desconexión.
+- [ ] Aprobar piloto antes de incorporar contenido de producción.
