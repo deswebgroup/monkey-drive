@@ -6,13 +6,14 @@ const QRCode=require('qrcode');
 const {authenticate,validateCredentials}=require('../auth/engine.cjs');
 const {createVault}=require('../auth/vault.cjs');
 const {Catalog}=require('../storage/catalog.cjs');
+const {Tree}=require('../storage/tree.cjs');
 const {TelegramStorage}=require('../storage/telegram.cjs');
 const {startDav}=require('../storage/dav.cjs');
 const {mount,letter}=require('../mount/windows.cjs');
 let win,tray,client,storage,dav,child,quitting=false,busy=false,config,root,prompt=null;
 const defaults={drive:'T',startup:true,rclone:'',channel:''};
 function send(event,data){if(win&&!win.isDestroyed())win.webContents.send(event,data);}
-function status(){return {connected:!!storage,mounted:!!child,drive:config.drive,channel:!!config.channel,startup:config.startup,rclone:!!config.rclone,files:storage?.catalog.entries.length||0};}
+function status(){return {connected:!!storage,mounted:!!child,drive:config.drive,channel:!!config.channel,startup:config.startup,rclone:!!config.rclone,files:storage?.tree.nodes.filter(n=>!n.dir).length||0};}
 function notify(){send('state',status());}
 async function save(){await fs.mkdir(root,{recursive:true});await fs.writeFile(path.join(root,'config.json'),JSON.stringify(config),{mode:0o600});}
 function ask(label){return new Promise((resolve,reject)=>{if(prompt)return reject(Error('Solicitud pendiente'));const timer=setTimeout(()=>{prompt=null;reject(Error('Tiempo agotado'));},120000);prompt={resolve:v=>{clearTimeout(timer);prompt=null;resolve(v);}};send('prompt',label);});}
@@ -34,7 +35,7 @@ async function login(mode,input={}){return locked(async()=>{
  if(!channel){if(mode==='resume')throw Error('Canal pendiente de autorización');channel=await TelegramStorage.create(client);await fs.writeFile(path.join(profile,'channel.txt'),channel,{flag:'wx'});}
  const dialogs=await client.getDialogs({limit:undefined});const peer=dialogs.find(d=>d.entity?.id?.toString()===channel&&d.entity?.className==='Channel')?.inputEntity;
  if(!peer)throw Error('Canal privado no disponible');
- const catalog=await new Catalog(path.join(profile,'catalog.json')).load();storage=new TelegramStorage(client,peer,catalog);config.channel=channel;await save();return status();
+ const catalog=await new Catalog(path.join(profile,'catalog.json')).load();storage=new TelegramStorage(client,peer,catalog);storage.tree=await new Tree(path.join(profile,'tree.json')).load(catalog.entries);storage.spool=path.join(profile,'pending');config.channel=channel;await save();return status();
  }catch(e){storage=null;await client.disconnect().catch(()=>{});client=null;throw e;}finally{send('qr','');}
  });}
 async function doMount(){return locked(async()=>{if(!storage||!config.rclone||child)throw Error('Configuración incompleta');dav=await startDav(storage);try{child=await mount({drive:config.drive,rclone:config.rclone,dav,cache:path.join(root,'cache')});child.once('exit',()=>{child=null;if(dav)dav.server.close();dav=null;notify();});return status();}catch(e){dav.server.close();dav=null;throw e;}});}
@@ -44,13 +45,13 @@ app.on('second-instance',()=>win?.show());
 app.whenReady().then(async()=>{
  if(process.platform!=='win32'){app.quit();return;}
  root=path.join(app.getPath('userData'),'local');config={...defaults};try{config={...defaults,...JSON.parse(await fs.readFile(path.join(root,'config.json'),'utf8'))};letter(config.drive);}catch(e){if(e.code!=='ENOENT'){dialog.showErrorBox('Monkey Drive','Configuración inválida. No se inició el motor.');app.quit();return;}}
- register('state',()=>status());register('login',(mode,input)=>{if(!['qr','phone','resume'].includes(mode))throw Error('Modo inválido');return login(mode,input);});
+ register('state',()=>status());register('login',(mode,input)=>{if(!['qr','phone','resume'].includes(mode))throw Error('Modo inválido');return login(mode,input).then(async()=>{if(config.rclone&&!child){try{await doMount();}catch{}}return status();});});
  register('answer',v=>{if(typeof v!=='string'||v.length>256||!prompt)throw Error('Respuesta inválida');prompt.resolve(v);});
  register('settings',async v=>locked(async()=>{if(child)throw Error('Desmonta primero');config.drive=letter(v.drive);config.startup=v.startup===true;app.setLoginItemSettings({openAtLogin:config.startup});await save();return status();}));
  register('rclone',()=>locked(async()=>{if(child)throw Error('Desmonta primero');const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Rclone',extensions:['exe']}]});if(!r.canceled){if(path.basename(r.filePaths[0]).toLowerCase()!=='rclone.exe')throw Error('Selecciona rclone.exe');config.rclone=r.filePaths[0];await save();}return status();}));
  register('mount',doMount);register('unmount',()=>locked(async()=>{if(child){const c=child;await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('No se desmontó')),5000);c.once('exit',()=>{clearTimeout(timer);resolve();});c.kill();});}return status();}));
- register('import',group=>locked(async()=>{if(!storage||!['Movies','Series'].includes(group))throw Error('No conectado');const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Vídeos',extensions:['mkv','mp4','avi','mov','m4v','ts']}]});if(!r.canceled)await storage.importFile(r.filePaths[0],group);return status();}));
- createWindow();const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=');tray=new Tray(icon.resize({width:16,height:16}));tray.setToolTip('Monkey Drive');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir Monkey Drive',click:()=>win.show()},{label:'Salir',click:()=>app.quit()}]));tray.on('double-click',()=>win.show());
+ register('openDrive',async()=>{if(!child)throw Error('Unidad no montada');const result=await require('electron').shell.openPath(config.drive+':\\');if(result)throw Error('No se pudo abrir');return status();});
+ Menu.setApplicationMenu(null);createWindow();const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=');tray=new Tray(icon.resize({width:16,height:16}));tray.setToolTip('Monkey Drive');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir Monkey Drive',click:()=>win.show()},{label:'Salir',click:()=>app.quit()}]));tray.on('double-click',()=>win.show());
  app.setLoginItemSettings({openAtLogin:config.startup});try{await login('resume');if(config.rclone)await doMount();}catch{}notify();
  }).catch(()=>{dialog.showErrorBox('Monkey Drive','No se pudo iniciar la aplicación.');app.quit();});
  app.on('before-quit',()=>{quitting=true;if(child)child.kill();if(dav)dav.server.close();if(client)client.disconnect().catch(()=>{});});

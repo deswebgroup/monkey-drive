@@ -9,11 +9,11 @@ const PART=64*1024*1024;
 class TelegramStorage{
  constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.busy=false;}
  static async create(client){const result=await client.invoke(new Api.channels.CreateChannel({title:'Monkey Drive',about:'Almacenamiento privado de Monkey Drive',broadcast:true}));const channel=result.chats.find(c=>c instanceof Api.Channel);if(!channel)throw Error('No se pudo crear canal');return channel.id.toString();}
- async importFile(filename,group){
- category(group);const name=path.basename(filename);if(!safeName(name))throw Error('Nombre inválido');if(this.busy)throw Error('Transferencia en curso');
- if(this.catalog.entries.some(e=>e.category===group&&e.name.toLowerCase()===name.toLowerCase()))throw Error('Duplicado');
+ async uploadFile(filename,group,virtualName){
+ const name=virtualName||path.basename(filename);if(!safeName(name))throw Error('Nombre inválido');if(this.busy)throw Error('Transferencia en curso');
+
  this.busy=true;let source,dir;try{
- source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!stat.size||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
+ source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-drive-'));const hash=createHash('sha256'),parts=[];
  for(let offset=0;offset<stat.size;){
  const size=Math.min(PART,stat.size-offset),buf=Buffer.alloc(size);let read=0;
@@ -23,7 +23,7 @@ class TelegramStorage{
  if(!msg.id||Number(msg.document?.size)!==size)throw Error('Subida no confirmada');parts.push({id:msg.id,size});await fs.unlink(local);offset+=size;
  }
  const after=await source.stat();if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs)throw Error('Archivo cambió');
- await this.catalog.add({category:group,name,size:stat.size,sha256:hash.digest('hex'),parts});
+ return {size:stat.size,sha256:hash.digest('hex'),parts};
  }finally{if(source)await source.close();if(dir)await fs.rm(dir,{recursive:true,force:true});this.busy=false;}
  }
  async *read(entry,start,end){

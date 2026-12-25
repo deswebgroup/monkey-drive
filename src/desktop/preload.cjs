@@ -1,4 +1,4 @@
 'use strict';
 const {contextBridge,ipcRenderer}=require('electron');
-const allowed=['state','login','answer','settings','rclone','mount','unmount','import'];
+const allowed=['state','login','answer','settings','rclone','mount','unmount','openDrive'];
 contextBridge.exposeInMainWorld('monkey',{call:(name,...args)=>{if(!allowed.includes(name))throw Error('Operación inválida');return ipcRenderer.invoke(name,...args);},on:(name,callback)=>{if(!['state','qr','prompt'].includes(name))throw Error('Evento inválido');ipcRenderer.on(name,(_,value)=>callback(value));}});
