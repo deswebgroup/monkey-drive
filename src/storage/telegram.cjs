@@ -7,6 +7,7 @@ const {segmentLimit,nextSize,copyRange}=require('./segmentation.cjs');
 const {randomBytes}=require('node:crypto');
 const {sendParts,readAt,concurrency}=require('./adaptive-upload.cjs');
 const {ReadPool,orderedRange,BLOCK}=require('./parallel-read.cjs');
+const {downloadOptions}=require('./download-options.cjs');
 const {deadline,reconcile}=require('./channel-sync.cjs');
 const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
@@ -61,10 +62,10 @@ class TelegramStorage{
  yield* orderedRange({lo,hi,size:p.size,signal,width:Math.max(1,Math.floor(12/this.downloads)),load:async pos=>{
  this.lastRead=Date.now();signal?.throwIfAborted();
  return deadline(this.blockCache.get(p.id+':'+p.size+':'+pos,()=>this.readPool.run(async()=>{
- for await(const raw of this.client.iterDownload({file:doc,offset:bigInt(pos),requestSize:BLOCK,chunkSize:BLOCK,limit:1,fileSize:bigInt(p.size)})){const b=Buffer.from(raw);if(b.length!==Math.min(BLOCK,p.size-pos))throw Error('Bloque incompleto');this.downSamples.push({t:Date.now(),n:b.length});return b;}throw Error('Bloque ausente');
+ for await(const raw of this.client.iterDownload(downloadOptions(Api,doc,this.peer,p.id,pos,p.size,BLOCK,bigInt))){const b=Buffer.from(raw);if(b.length!==Math.min(BLOCK,p.size-pos))throw Error('Bloque incompleto');this.downSamples.push({t:Date.now(),n:b.length});return b;}throw Error('Bloque ausente');
  })),15000);}});
 
- }base+=p.size;if(base>end)break;}}catch(e){this.lastError='Lectura remota fallida: '+(e.message==='Tiempo de espera remoto agotado'?'tiempo agotado':'documento o bloque no disponible');throw e;}finally{this.downloads--;}
+ }base+=p.size;if(base>end)break;}}catch(e){this.lastError='Lectura remota fallida: '+(e.message==='Tiempo de espera remoto agotado'?'tiempo agotado':/cast/i.test(e.message||'')?'referencia MTProto inválida':/FILE_REFERENCE/i.test(e.errorMessage||e.message||'')?'referencia vencida':/Bloque incompleto/.test(e.message||'')?'bloque incompleto':'documento o bloque no disponible');throw e;}finally{this.downloads--;}
  }
 }
 module.exports={TelegramStorage};

@@ -42,3 +42,5 @@ Alpha 11: lectura parcial paralela y ordenada, pool global de 12 bloques, primer
 Alpha 12: parada explícita del motor, admisión cerrada, pausa cooperativa, cola de recuperación bajo autorización; primer arranque de versión sin montaje automático. Instalación permite pendientes inactivos. No elimina archivos remotos.
 
 Alpha 13: reconciliación aditiva de últimos 1000 mensajes con caption conocido, no reconstrucción completa de segmentos ni borrados. Aísla caché VFS previa sin borrarla, acota espera de lectura visible y conserva operaciones remotas en vuelo hasta respuesta. Diagnóstico HTTP sin nombres ni credenciales.
+
+Alpha 14: ubicación MTProto explícita para lectura de documento original, DC y contexto de mensaje; conserva caché y rangos. No transcodifica.
