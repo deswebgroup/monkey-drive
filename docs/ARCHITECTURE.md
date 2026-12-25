@@ -46,3 +46,5 @@ Alpha 13: reconciliación aditiva de últimos 1000 mensajes con caption conocido
 Alpha 14: ubicación MTProto explícita para lectura de documento original, DC y contexto de mensaje; conserva caché y rangos. No transcodifica.
 
 Alpha 15: lectura directa upload.GetFile mediante sender del DC, reintentos acotados de referencia/migración. Diagnóstico manual de Telegram y HTTP local; conserva formato original y montaje.
+
+Alpha 16: comprobación de documento y primer bloque antes de registrar segmento, reconciliación conservadora por ID explícitamente eliminado; no elimina documentos remotos. Caché VFS nueva. No reconstruye segmentos desconocidos ni garantiza integridad completa por prueba parcial.

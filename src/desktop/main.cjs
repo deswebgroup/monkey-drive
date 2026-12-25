@@ -42,7 +42,7 @@ async function login(mode,input={}){return locked(async()=>{
  const catalog=await new Catalog(path.join(profile,'catalog.json')).load();storage=new TelegramStorage(client,peer,catalog);storage.tree=await new Tree(path.join(profile,'tree.json')).load(catalog.entries);storage.spool=path.join(profile,'pending');storage.queue=await new Queue(storage).load();storage.queue.paused=true;await storage.syncChannel();config.channel=channel;await save();return status();
  }catch(e){storage=null;await client.disconnect().catch(()=>{});client=null;throw e;}finally{send('qr','');}
  });}
-async function doMount(){return locked(async()=>{if(stopping||!storage||!config.rclone||child)throw Error('Configuración incompleta');dav=await startDav(storage);try{child=await mount({drive:config.drive,rclone:config.rclone,dav,cache:path.join(root,'cache-alpha13')});child.once('exit',()=>{child=null;if(dav)dav.server.close();dav=null;notify();});storage.queue.paused=false;return status();}catch(e){dav.server.close();dav=null;throw e;}});}
+async function doMount(){return locked(async()=>{if(stopping||!storage||!config.rclone||child)throw Error('Configuración incompleta');dav=await startDav(storage);try{child=await mount({drive:config.drive,rclone:config.rclone,dav,cache:path.join(root,'cache-alpha16')});child.once('exit',()=>{child=null;if(dav)dav.server.close();dav=null;notify();});storage.queue.paused=false;return status();}catch(e){dav.server.close();dav=null;throw e;}});}
 
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function stopEngine({exit=false}={}){

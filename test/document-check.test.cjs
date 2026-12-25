@@ -1,0 +1,3 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');const {checkedDocument,missingNodes}=require('../src/storage/document-check.cjs');
+test('media document and size',()=>{const d={id:1,accessHash:2,fileReference:Buffer.from([1]),dcId:4,size:100};assert.equal(checkedDocument({media:{document:d}},{size:100}),d);assert.throws(()=>checkedDocument({media:{document:d}},{size:101}),/SIZE_MISMATCH/);});
+test('only explicit missing message removes index entry',async()=>{const nodes=[{dir:true},{parts:[{id:7}]}];assert.deepEqual(await missingNodes(nodes,async()=>[{className:'MessageEmpty',id:7}]),[nodes[0]]);await assert.rejects(missingNodes(nodes,async()=>[]),/INCOMPLETE/);await assert.rejects(missingNodes(nodes,async()=>[undefined]),/UNCERTAIN/);});

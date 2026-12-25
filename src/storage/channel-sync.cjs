@@ -1,8 +1,9 @@
 'use strict';
+const {documentOf}=require('./document-check.cjs');
 const {valid}=require('./tree.cjs');
 function deadline(p,ms=15000){let timer;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo de espera remoto agotado')),ms);})]).finally(()=>clearTimeout(timer));}
 function candidate(msg){
- const d=msg.document,size=Number(d?.size),name=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
+ const d=documentOf(msg),size=Number(d?.size),name=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
  if(!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0||!name)return null;
  const m=/^Monkey Drive \/ (.+) \/ ([^/]+) \/ 0$/.exec(msg.message||'');
  if(!m||m[2]!==name||!/\.(mkv|mp4|avi|mov|m4v|ts|webm|mpg|mpeg)$/i.test(name))return null;
