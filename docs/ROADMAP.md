@@ -9,3 +9,6 @@
 - [ ] Arranque desatendido e instalador x64.
 - [ ] Pruebas reales en Lenovo; medir concurrencia, integridad, reinicio y desconexión.
 - [ ] Aprobar piloto antes de incorporar contenido de producción.
+
+## Avance Alpha 2
+Código inicial de autenticación, almacenamiento, WebDAV, montaje, escritorio y empaquetado incorporado. Las casillas anteriores se mantienen pendientes hasta validar cada criterio. Diseño visual aprobado; implementación no probada. No hay EXE generado.

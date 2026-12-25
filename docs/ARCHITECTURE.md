@@ -1,7 +1,7 @@
 # Arquitectura propuesta — Monkey Drive
 Estado: diseño inicial, no validado en Windows.
 ## Alcance
-Aplicación local Windows x64 en Lenovo. Dos raíces: Movies y Series. Plex lee la unidad M: configurable. Ningún tráfico multimedia pasa por la VPS. No integrar ventas ni cuentas de Monkey TV.
+Aplicación local Windows x64 en Lenovo. Dos raíces: Movies y Series. Plex lee la unidad T: configurable. Ningún tráfico multimedia pasa por la VPS. No integrar ventas ni cuentas de Monkey TV.
 ## Diseño
 UI de escritorio en español y proceso de montaje independiente de la ventana. Candidatos: Electron, Node.js, GramJS, WebDAV local, rclone y WinFsp; validar versiones, licencias y compatibilidad antes de fijar dependencias. Alternativa: adaptador WinFsp directo si WebDAV no cumple latencia.
 Telegram mediante MTProto con API propia, autenticación QR/2FA, sesión protegida por DPAPI. Canales privados exclusivos del proyecto, sin importar conversaciones ajenas. Respetar FloodWait y términos de servicio.
@@ -16,3 +16,6 @@ https://rclone.org/commands/rclone_mount/
 https://winfsp.dev/
 ## Criterios de salida
 Montaje visible para Plex, reproducción 1080p y seek correctos, reinicio sin intervención, recuperación de red, pruebas 1/5/10/20 streams, medición de caché y latencia, restauración de índice. Solo medios autorizados con respaldo. No conectar bibliotecas productivas durante el prototipo.
+
+## Implementación Alpha 2
+Índice JSON provisional, segmentos de 64 MiB, WebDAV de solo lectura, Rclone y WinFsp externos, Electron con inicio al login. SQLite, jerarquía de series, arranque desatendido y recuperación siguen pendientes. Consultar BUILD_WINDOWS.md.
