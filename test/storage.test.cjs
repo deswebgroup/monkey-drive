@@ -1,0 +1,3 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');const {parseRange}=require('../src/storage/ranges.cjs');const {safeName}=require('../src/storage/catalog.cjs');const {letter}=require('../src/mount/windows.cjs');
+test('rangos',()=>{assert.deepEqual(parseRange('bytes=2-5',10),{start:2,end:5,partial:true});assert.equal(parseRange('bytes=-3',10).start,7);assert.throws(()=>parseRange('bytes=10-',10));assert.throws(()=>parseRange('bytes=0-1,3-4',10));});
+test('rutas Windows',()=>{assert.equal(safeName('Movie.mkv'),true);for(const x of ['../a','CON.mp4','a.','a:b'])assert.equal(safeName(x),false);assert.equal(letter('T'),'T');assert.throws(()=>letter('C'));});
