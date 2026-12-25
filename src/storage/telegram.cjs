@@ -9,16 +9,22 @@ const {sendParts,readAt,concurrency}=require('./adaptive-upload.cjs');
 const {ReadPool,orderedRange,BLOCK}=require('./parallel-read.cjs');
 const {documentOf,checkedDocument,missingNodes}=require('./document-check.cjs');
 const {remoteBlock}=require('./remote-block.cjs');
-const {deadline,reconcile}=require('./channel-sync.cjs');
+const {deadline,authoritative}=require('./channel-sync.cjs');
 const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
  constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.busy=false;this.transfer=null;this.downloads=0;this.downBytes=0;this.downSamples=[];this.readPool=new ReadPool(12);this.premium=false;this.limit=segmentLimit(false);this.blockCache=new BlockCache();this.lastRead=0;this.lastError='';this.syncState={state:'pendiente'};this.documents=new Map();this.operations=[];}
  static async create(client){const result=await client.invoke(new Api.channels.CreateChannel({title:'Monkey Drive',about:'Almacenamiento privado de Monkey Drive',broadcast:true}));const channel=result.chats.find(c=>c instanceof Api.Channel);if(!channel)throw Error('No se pudo crear canal');return channel.id.toString();}
  snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?(transfer.instantMbps??transfer.mbps):0;}return {cacheBytes:this.blockCache.bytes,cacheHits:this.blockCache.hits,priority:this.downloads>0||now-this.lastRead<15000,lastError:this.lastError,premium:this.premium,segmentLimit:this.limit,transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads,readWorkers:this.readPool.active,readWaiting:this.readPool.waiting.length,sync:this.syncState,operations:this.operations.slice(-12)};}
  async syncChannel(){
- if(this.syncState.state==='sincronizando')return;this.syncState={state:'sincronizando'};
- try{const messages=await deadline(this.client.getMessages(this.peer,{limit:1000}),30000);const before=this.tree.nodes;const retained=await missingNodes(before,ids=>deadline(this.client.getMessages(this.peer,{ids})));let result;await this.tree.change(nodes=>{if(nodes!==before)throw Error('SYNC_CONCURRENT');result=reconcile(retained,messages,this.queue.jobs);return result.nodes;});this.documents.clear();this.syncState={state:'completado',added:result.added,scanned:messages.length,skipped:result.skipped,removed:before.length-retained.length};}
- catch{this.syncState={state:'error'};this.lastError='No se pudo sincronizar el canal; índice local conservado.';}
+ if(this.syncState.state==='sincronizando'||this.busy||this.queue.running)return false;
+ this.syncState={...this.syncState,state:'sincronizando'};
+ try{
+ const before=this.tree.nodes;const messages=[];
+ for await(const msg of this.client.iterMessages(this.peer,{})){messages.push(msg);}
+ if(this.busy||this.queue.running)throw Error('SYNC_BUSY');
+ let result;await this.tree.change(nodes=>{if(nodes!==before||this.busy||this.queue.running)throw Error('SYNC_CONCURRENT');result=authoritative(nodes,messages,this.queue.jobs);return result.nodes;});
+ this.documents.clear();this.syncState={state:'completado',added:result.added,removed:result.removed,scanned:messages.length,skipped:result.skipped,at:Date.now()};return true;
+ }catch{this.syncState={...this.syncState,state:'error'};this.lastError='No se pudo sincronizar el canal; índice local conservado.';return false;}
  }
  async document(p,fresh=false){const cached=this.documents.get(p.id);if(!fresh&&cached&&Date.now()-cached.t<60000)return cached.doc;const [msg]=await deadline(this.client.getMessages(this.peer,{ids:[p.id]}));const doc=checkedDocument(msg,p);this.documents.set(p.id,{t:Date.now(),doc});if(this.documents.size>128)this.documents.delete(this.documents.keys().next().value);return doc;}
  async detectLimit(){this.premium=false;this.limit=segmentLimit(false);try{const me=await this.client.getMe();this.premium=me?.premium===true;let config={};try{const r=await this.client.invoke(new Api.help.GetAppConfig({hash:0}));for(const x of r?.config?.value||[]){if(x.value instanceof Api.JsonNumber)config[x.key]=x.value.value;}}catch{}this.limit=segmentLimit(this.premium,config);}catch{}return this.limit;}

@@ -18,4 +18,11 @@ function reconcile(nodes,messages,jobs=[]){
  next.push(n);paths.add(n.path.toLowerCase());known.add(msg.id);added++;
  }return {nodes:next,added,skipped};
 }
-module.exports={deadline,candidate,reconcile};
+function authoritative(nodes,messages,jobs=[]){
+ const ids=new Set(messages.filter(m=>documentOf(m)).map(m=>m.id));
+ const retained=nodes.filter(n=>n.dir||((n.parts||[]).length>0&&n.parts.every(p=>ids.has(p.id))));
+ const sorted=messages.slice().sort((a,b)=>b.id-a.id);
+ const result=reconcile(retained,sorted,jobs.filter(j=>j.state!=='cancelado'));
+ return {...result,removed:nodes.length-retained.length};
+}
+module.exports={deadline,candidate,reconcile,authoritative};
