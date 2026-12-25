@@ -39,7 +39,7 @@ async function login(mode,input={}){return locked(async()=>{
  }catch(e){storage=null;await client.disconnect().catch(()=>{});client=null;throw e;}finally{send('qr','');}
  });}
 async function doMount(){return locked(async()=>{if(!storage||!config.rclone||child)throw Error('Configuración incompleta');dav=await startDav(storage);try{child=await mount({drive:config.drive,rclone:config.rclone,dav,cache:path.join(root,'cache')});child.once('exit',()=>{child=null;if(dav)dav.server.close();dav=null;notify();});return status();}catch(e){dav.server.close();dav=null;throw e;}});}
-function createWindow(){win=new BrowserWindow({width:900,height:760,minWidth:650,minHeight:620,backgroundColor:'#101216',webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile(path.join(__dirname,'index.html'));win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.on('close',e=>{if(!quitting){e.preventDefault();win.hide();}});}
+function createWindow(){win=new BrowserWindow({width:900,height:760,minWidth:650,minHeight:620,backgroundColor:'#101216',icon:path.join(__dirname,'monkey.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile(path.join(__dirname,'index.html'));win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.on('close',e=>{if(!quitting){e.preventDefault();win.hide();}});}
 if(!app.requestSingleInstanceLock()){app.quit();}else{
 app.on('second-instance',()=>win?.show());
 app.whenReady().then(async()=>{
@@ -52,7 +52,7 @@ app.whenReady().then(async()=>{
 
  register('mount',doMount);register('unmount',()=>locked(async()=>{if(child){const c=child;await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('No se desmontó')),5000);c.once('exit',()=>{clearTimeout(timer);resolve();});c.kill();});}return status();}));
  register('openDrive',async()=>{if(!child)throw Error('Unidad no montada');const result=await require('electron').shell.openPath(config.drive+':\\');if(result)throw Error('No se pudo abrir');return status();});
- Menu.setApplicationMenu(null);createWindow();const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=');tray=new Tray(icon.resize({width:16,height:16}));tray.setToolTip('Monkey Drive');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir Monkey Drive',click:()=>win.show()},{label:'Salir',click:()=>app.quit()}]));tray.on('double-click',()=>win.show());
+ Menu.setApplicationMenu(null);createWindow();const icon=nativeImage.createFromPath(path.join(__dirname,'monkey.png'));tray=new Tray(icon.resize({width:16,height:16}));tray.setToolTip('Monkey Drive');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir Monkey Drive',click:()=>win.show()},{label:'Salir',click:()=>app.quit()}]));tray.on('double-click',()=>win.show());
  app.setLoginItemSettings({openAtLogin:config.startup});try{await login('resume');if(config.rclone)await doMount();}catch{}notify();
  }).catch(()=>{dialog.showErrorBox('Monkey Drive','No se pudo iniciar la aplicación.');app.quit();});
  app.on('before-quit',()=>{quitting=true;if(child)child.kill();if(dav)dav.server.close();if(client)client.disconnect().catch(()=>{});});

@@ -33,20 +33,25 @@
     "win": {
       "target": [
         "nsis"
-      ]
+      ],
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "include": "build/installer.nsh"
+      "include": "build/installer.nsh",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico"
     },
     "extraResources": [
       {
         "from": "vendor",
         "to": "vendor",
         "filter": [
-          "**/*"
+          "rclone.exe",
+          "LICENSE-rclone.txt",
+          "THIRD-PARTY.txt"
         ]
       }
     ]

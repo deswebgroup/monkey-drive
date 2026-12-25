@@ -79,5 +79,5 @@ jobs:
           gh release create "$tag" MonkeyDrive-Setup.exe SHA256.txt \
             --target "$BUILD_SHA" \
             --title "Monkey Drive Alpha | Build ${RUN_ID}.${RUN_ATTEMPT}" \
-            --notes "Compilación experimental Windows x64. Pruebas unitarias y empaquetado completados; integración real con Telegram, WinFsp, Rclone y Plex aún no validada. Instalador sin firma. Incluye WinFsp y Rclone; montaje real pendiente de prueba. Commit: $BUILD_SHA." \
+            --notes "Compilación experimental Windows x64. Pruebas unitarias y empaquetado completados; integración real con Telegram, WinFsp, Rclone y Plex aún no validada. Instalador sin firma. Incluye Rclone e instala WinFsp desde su fuente oficial; montaje real pendiente de prueba. Commit: $BUILD_SHA." \
             --prerelease --latest=false

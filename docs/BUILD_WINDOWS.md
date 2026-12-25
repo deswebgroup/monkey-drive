@@ -13,3 +13,6 @@ Los cambios de código, pruebas, dependencias y workflow en main disparan el pro
 
 ## Alpha 3
 El CI prepara Rclone y WinFsp de versiones fijas, verifica hashes y firma MSI, empaqueta ambos en resources/vendor. El instalador ejecuta el MSI si no detecta WinFsp. Puede requerir elevación y reinicio. Para compilar localmente ejecutar build/vendor.ps1 antes de dist:win. Conserva appId y directorio de datos. No eliminar originales: subida VFS asíncrona; recuperación automática y copia remota de índice pendientes. Validar montaje y escritura con archivos sintéticos.
+
+## Corrección Alpha 3
+Rclone incluido con COPYING oficial; WinFsp no se redistribuye: el instalador pide autorización, descarga MSI oficial fijado y comprueba SHA256 y firma antes de ejecutarlo con elevación. Requiere Internet y puede requerir reinicio. Icono generado a partir del logo oficial del usuario. Actualizar con el mismo usuario y alcance de instalación. No borrar datos de aplicación.
