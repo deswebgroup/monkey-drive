@@ -16,16 +16,17 @@ async function startDav(storage){
  const entry=tree.get(p),method=req.method;
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
- if(writing){res.writeHead(503,{'Retry-After':'2'}).end();return;}writing=true;
+ if(writing||storage.queue.running){res.writeHead(503,{'Retry-After':'2'}).end();return;}writing=true;
  try{
  if(!p){res.writeHead(403).end();return;}
+ if(storage.queue.jobs.some(j=>j.path.toLowerCase()===p.toLowerCase()||j.path.toLowerCase().startsWith(p.toLowerCase()+'/'))){res.writeHead(409).end();return;}
  if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p);res.writeHead(201).end();return;}
  if(method==='DELETE'){if(!entry){res.writeHead(404).end();return;}await tree.remove(p);res.writeHead(204).end();return;}
  if(method==='MOVE'){if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}await tree.move(p,target);res.writeHead(201).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){res.writeHead(409).end();return;}
- await fs.mkdir(storage.spool,{recursive:true});const temp=path.join(storage.spool,randomUUID()+'.pending');
+ await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
  try{await pipeline(req,createWriteStream(temp,{flags:'wx'}));const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
- const parts=p.split('/');const result=await storage.uploadFile(temp,parts.slice(0,-1).join('/'),parts.at(-1));await tree.put(p,result);await fs.unlink(temp);res.writeHead(entry?204:201).end();}
+ const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);await storage.queue.run(j);res.writeHead(entry?204:201).end();}
  catch{if(!res.destroyed)res.writeHead(502).end();}return;
  }finally{writing=false;}
  }

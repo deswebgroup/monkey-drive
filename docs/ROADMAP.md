@@ -12,3 +12,5 @@
 
 ## Avance Alpha 2
 Código inicial de autenticación, almacenamiento, WebDAV, montaje, escritorio y empaquetado incorporado. Las casillas anteriores se mantienen pendientes hasta validar cada criterio. Diseño visual aprobado; implementación no probada. No hay EXE generado.
+
+Alpha 4: validar progreso, concurrencia, lecturas parciales, reanudación, accesos directos y reproducción real antes de aprobar piloto.

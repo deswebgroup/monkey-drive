@@ -29,4 +29,5 @@ try {
  $writer.Write([byte]0);$writer.Write([byte]0);$writer.Write([byte]0);$writer.Write([byte]0)
  $writer.Write([uint16]1);$writer.Write([uint16]32);$writer.Write([uint32]$bytes.Length);$writer.Write([uint32]22);$writer.Write($bytes)
  } finally {$writer.Dispose();$stream.Dispose();$g.Dispose();$bitmap.Dispose();$source.Dispose()}
+ Copy-Item (Join-Path $PSScriptRoot 'icon.ico') (Join-Path $out 'monkey.ico') -Force
 } finally {Remove-Item $tmp -Recurse -Force}

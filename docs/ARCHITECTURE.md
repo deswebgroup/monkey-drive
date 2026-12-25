@@ -19,3 +19,6 @@ Montaje visible para Plex, reproducción 1080p y seek correctos, reinicio sin in
 
 ## Implementación Alpha 2
 Índice JSON provisional, segmentos de 64 MiB, WebDAV de solo lectura, Rclone y WinFsp externos, Electron con inicio al login. SQLite, jerarquía de series, arranque desatendido y recuperación siguen pendientes. Consultar BUILD_WINDOWS.md.
+
+## Alpha 4
+Escritura WebDAV con cola local persistente por archivo y checkpoint de segmentos confirmados. Un archivo activo, tres workers de subida, segmentos nuevos 128 MiB, lectura por bloques de 512 KiB; compatible con partes antiguas. El índice definitivo sigue publicándose al completar. Métricas de bytes de carga estimados y bytes de lectura remota. No confundir caché local con respaldo. Sin recuperación automática de temporales Alpha 3 sin manifiesto.

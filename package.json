@@ -1,6 +1,6 @@
 {
   "name": "monkey-drive",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "private": true,
   "description": "Monkey Drive — almacenamiento local virtual",
   "author": "DESWEBGROUP",
@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "telegram": "2.26.22",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "big-integer": "1.6.52"
   },
   "devDependencies": {
     "electron": "^39.0.0",
@@ -42,7 +43,8 @@
       "allowToChangeInstallationDirectory": true,
       "include": "build/installer.nsh",
       "installerIcon": "build/icon.ico",
-      "uninstallerIcon": "build/icon.ico"
+      "uninstallerIcon": "build/icon.ico",
+      "createDesktopShortcut": "always"
     },
     "extraResources": [
       {
@@ -51,7 +53,8 @@
         "filter": [
           "rclone.exe",
           "LICENSE-rclone.txt",
-          "THIRD-PARTY.txt"
+          "THIRD-PARTY.txt",
+          "monkey.ico"
         ]
       }
     ]
