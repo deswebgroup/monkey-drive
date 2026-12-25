@@ -1,2 +1,4 @@
 # Continuidad
 Alpha 2 instalada y autenticada. Alpha 3: escritura Explorer, montaje automático, Rclone incluido, WinFsp descargado e instalado desde fuente oficial previa autorización y validación SHA256/firma. Logo oficial redondeado en aplicación, bandeja e instalador. Conserva appId y perfil. CI anterior falló por ausencia de licencia en ZIP Rclone; se incluye COPYING oficial de la versión fijada. No se redistribuye MSI WinFsp. Pendientes: validar nuevo CI, actualización y montaje en Lenovo, recuperación de escrituras y respaldo remoto de índice. Solo copias de prueba, no eliminar originales ni usar en producción.
+
+CI #5: preparación de dependencias y pruebas superadas; NSIS falló por ruta relativa del script WinFsp. Corregido usando BUILD_RESOURCES_DIR absoluto, sin cambiar la instalación ni las sesiones. Pendiente comprobar CI nuevo.
