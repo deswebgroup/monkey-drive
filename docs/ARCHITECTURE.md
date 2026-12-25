@@ -38,3 +38,5 @@ Alpha 9: idempotencia por ruta, tamaño y SHA256 antes de transferir; reemplazo 
 Alpha 10 sustituye la subida GramJS uploadFile por lotes MTProto SaveFilePart/SaveBigFilePart de 512 KiB usando invoke, hasta 12 solicitudes y 1 durante lectura remota reciente. Respeta espera de servidor, no aplica limitador Mbps; cancelación no abandona promesas en vuelo. El documento solo se publica tras confirmar bloques. No garantiza saturar red ni prioridad Plex cuando toda lectura ocurre en caché VFS.
 
 Alpha 11: lectura parcial paralela y ordenada, pool global de 12 bloques, primer bloque inmediato, cancelación de nuevos lotes al cerrar cliente. Admisión hasta 12 GET; caché LRU y coalescencia existentes. Sin límite artificial de tasa; concurrencia y recursos acotados. No garantiza 1 Gbps ni prioridad sobre lecturas exclusivamente locales.
+
+Alpha 12: parada explícita del motor, admisión cerrada, pausa cooperativa, cola de recuperación bajo autorización; primer arranque de versión sin montaje automático. Instalación permite pendientes inactivos. No elimina archivos remotos.

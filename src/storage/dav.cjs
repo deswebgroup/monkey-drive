@@ -9,15 +9,17 @@ const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'
 function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return p.join('/');}
 const href=(p,dir)=>'/'+p.split('/').map(encodeURIComponent).join('/')+(dir&&p?'/':'');
 async function startDav(storage){
- const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=false;
+ const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=false,stopping=false;const sockets=new Set();
  const tree=storage.tree;
  const server=http.createServer({requestTimeout:0},async(req,res)=>{
  try{
  const auth=Buffer.from(req.headers.authorization||'');if(auth.length!==expected.length||!timingSafeEqual(auth,expected)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Monkey Drive"'}).end();return;}
  let p;try{p=route(req.url);}catch{res.writeHead(400).end();return;}
  const entry=tree.get(p),method=req.method;
+ if(stopping){res.writeHead(503,{'Connection':'close'}).end();return;}
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
+ if(storage.queue.paused){res.writeHead(503,{'Retry-After':'30'}).end();return;}
  if(writing||storage.queue.running){res.writeHead(503,{'Retry-After':'2'}).end();return;}writing=true;
  try{
  if(!p){res.writeHead(403).end();return;}
@@ -29,7 +31,7 @@ async function startDav(storage){
  if(entry?.dir||!tree.parent(p)?.dir){res.writeHead(409).end();return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
  try{const size=Number(req.headers['content-length']);if(!canStage((await diskSpace(storage.spool)).free,size)){res.writeHead(507).end();return;}let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
- const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);const done=await storage.queue.run(j);res.writeHead(done?(entry?204:201):403).end();}
+ const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);if(stopping||storage.queue.paused){j.state='pausado';await storage.queue.save(j);res.writeHead(503).end();return;}const done=await storage.queue.run(j);res.writeHead(done?(entry?204:201):403).end();}
  catch{if(!storage.queue.jobs.some(j=>j.id===id))await fs.rm(temp,{force:true}).catch(()=>{});if(!res.destroyed)res.writeHead(502).end();}return;
  }finally{writing=false;}
  }
@@ -47,7 +49,8 @@ async function startDav(storage){
  active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);try{for await(const data of storage.read(entry,range.start,range.end,controller.signal)){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}finally{res.off('close',stop);active--;}
  }catch{if(res.headersSent)res.destroy();else res.writeHead(502).end();}
  });
+ server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
- return {server,url:'http://127.0.0.1:'+server.address().port,secret};
+ return {server,url:'http://127.0.0.1:'+server.address().port,secret,stop(){stopping=true;for(const s of sockets)s.destroy();server.close();},get writing(){return writing;}};
 }
 module.exports={startDav,route};
