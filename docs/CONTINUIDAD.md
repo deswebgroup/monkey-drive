@@ -1,0 +1,2 @@
+# Continuidad
+Alpha.2: motor de almacenamiento experimental, WebDAV loopback, montaje Rclone/WinFsp, interfaz Electron, configuración T: y empaquetado NSIS. Se conserva autenticación anterior. Se usa índice JSON provisional en vez de SQLite para reducir dependencias; faltan respaldo remoto, subcarpetas Series, verificación remota integral, caché optimizada, servicio de arranque desatendido y recuperación automática. Validar dependencias y ejecutar pruebas antes de distribuir. No se modifica VPS ni Plex. No se ha generado binario EXE. Ver BUILD_WINDOWS.md.

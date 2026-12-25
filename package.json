@@ -1,17 +1,44 @@
 {
   "name": "monkey-drive",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "private": true,
-  "description": "Motor local de almacenamiento multimedia",
+  "description": "Monkey Drive — almacenamiento local virtual",
+  "author": "DESWEBGROUP",
+  "main": "src/desktop/main.cjs",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
     "auth": "node src/auth/cli.cjs",
-    "test": "node --test test/*.test.cjs"
+    "test": "node --test test/*.test.cjs",
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64"
   },
   "dependencies": {
     "telegram": "2.26.22",
     "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "club.monkey.drive",
+    "productName": "Monkey Drive",
+    "artifactName": "MonkeyDrive-Setup.${ext}",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }
