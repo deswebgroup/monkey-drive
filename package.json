@@ -1,0 +1,17 @@
+{
+  "name": "monkey-drive",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Motor local de almacenamiento multimedia",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "auth": "node src/auth/cli.cjs",
+    "test": "node --test test/*.test.cjs"
+  },
+  "dependencies": {
+    "telegram": "2.26.22",
+    "qrcode": "1.5.4"
+  }
+}
