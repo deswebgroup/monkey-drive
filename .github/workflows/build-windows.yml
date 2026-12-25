@@ -1,8 +1,19 @@
 name: Compilar Monkey Drive Windows
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'test/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/build-windows.yml'
 permissions:
   contents: read
+concurrency:
+  group: monkey-drive-windows-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   windows:
     runs-on: windows-2025
@@ -13,7 +24,11 @@ jobs:
         with:
           node-version: '22'
       - name: Instalar dependencias
-        run: npm install --no-audit --no-fund
+        shell: pwsh
+        run: |
+          if (Test-Path package-lock.json) { npm ci --no-audit --no-fund }
+          else { npm install --no-audit --no-fund }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Pruebas
         run: npm test
       - name: Compilar instalador x64
@@ -22,9 +37,9 @@ jobs:
         shell: pwsh
         run: |
           $file = 'dist/MonkeyDrive-Setup.exe'
-          if (!(Test-Path $file)) { throw 'Instalador no generado' }
+          if (!(Test-Path $file) -or (Get-Item $file).Length -le 0) { throw 'Instalador no generado' }
           $hash = (Get-FileHash $file -Algorithm SHA256).Hash
-          "$hash  MonkeyDrive-Setup.exe" | Set-Content dist/SHA256.txt
+          "$hash  MonkeyDrive-Setup.exe" | Set-Content -Encoding ascii dist/SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: MonkeyDrive-Windows-x64-Alpha
@@ -33,3 +48,32 @@ jobs:
             dist/SHA256.txt
           if-no-files-found: error
           retention-days: 30
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MonkeyDrive-Windows-x64-Alpha
+          path: release
+      - name: Verificar y publicar pre-release privada
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUILD_SHA: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256.txt
+          tag="alpha-build-${RUN_ID}-${RUN_ATTEMPT}"
+          gh release create "$tag" MonkeyDrive-Setup.exe SHA256.txt \
+            --target "$BUILD_SHA" \
+            --title "Monkey Drive Alpha | Build ${RUN_ID}.${RUN_ATTEMPT}" \
+            --notes "Compilación experimental Windows x64. Pruebas unitarias y empaquetado completados; integración real con Telegram, WinFsp, Rclone y Plex aún no validada. Instalador sin firma. Requiere WinFsp y Rclone por separado. Commit: $BUILD_SHA." \
+            --prerelease --latest=false
