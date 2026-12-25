@@ -1,0 +1,7 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {ReadPool,orderedRange,BLOCK}=require('../src/storage/parallel-read.cjs');
+test('rangos desalineados y final parcial conservan bytes y orden',async()=>{const size=BLOCK*5+17,source=Buffer.alloc(size);for(let i=0;i<size;i++)source[i]=i%251;const chunks=[];let peak=0,active=0;for await(const b of orderedRange({lo:17,hi:size-1,size,width:4,load:async at=>{active++;peak=Math.max(peak,active);await new Promise(r=>setTimeout(r,at===BLOCK?5:1));active--;return source.subarray(at,at+BLOCK);}}))chunks.push(b);assert.deepEqual(Buffer.concat(chunks),source.subarray(17));assert.equal(peak,4);});
+test('pool global limita solicitudes incluso con varios lectores',async()=>{const pool=new ReadPool(3);let active=0,peak=0;await Promise.all(Array.from({length:15},()=>pool.run(async()=>{active++;peak=Math.max(peak,active);await new Promise(r=>setImmediate(r));active--;})));assert.equal(peak,3);assert.equal(pool.active,0);});
+test('cierre del lector no inicia un nuevo lote',async()=>{const c=new AbortController();let calls=0;const gen=orderedRange({lo:0,hi:BLOCK*8-1,size:BLOCK*8,signal:c.signal,load:async()=>{calls++;return Buffer.alloc(BLOCK);}});await gen.next();c.abort();await assert.rejects(gen.next());assert.equal(calls,1);});
+test('bloque truncado nunca se entrega como válido',async()=>{const gen=orderedRange({lo:0,hi:BLOCK-1,size:BLOCK,load:async()=>Buffer.alloc(1)});await assert.rejects(gen.next(),/incompleto/);});

@@ -40,11 +40,11 @@ async function startDav(storage){
  res.writeHead(207,{'Content-Type':'application/xml; charset=utf-8'}).end('<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">'+rows.join('')+'</D:multistatus>');return;}
  if(!['GET','HEAD'].includes(method)||entry.dir){res.writeHead(405).end();return;}
  let range;try{range=parseRange(req.headers.range,entry.size);}catch{res.writeHead(416,{'Content-Range':'bytes */'+entry.size}).end();return;}
- if(active>=4&&method==='GET'){res.writeHead(503,{'Retry-After':'2'}).end();return;}
+ if(active>=12&&method==='GET'){res.writeHead(503,{'Retry-After':'2'}).end();return;}
  const headers={'Accept-Ranges':'bytes','Content-Length':range.end-range.start+1,'Content-Type':'application/octet-stream'};
  if(range.partial)headers['Content-Range']='bytes '+range.start+'-'+range.end+'/'+entry.size;
  if(method==='HEAD'||!entry.size){res.writeHead(range.partial?206:200,headers).end();return;}
- active++;try{for await(const data of storage.read(entry,range.start,range.end)){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}finally{active--;}
+ active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);try{for await(const data of storage.read(entry,range.start,range.end,controller.signal)){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}finally{res.off('close',stop);active--;}
  }catch{if(res.headersSent)res.destroy();else res.writeHead(502).end();}
  });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
