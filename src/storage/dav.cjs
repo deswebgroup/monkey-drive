@@ -16,6 +16,7 @@ async function startDav(storage){
  const auth=Buffer.from(req.headers.authorization||'');if(auth.length!==expected.length||!timingSafeEqual(auth,expected)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Monkey Drive"'}).end();return;}
  let p;try{p=route(req.url);}catch{res.writeHead(400).end();return;}
  const entry=tree.get(p),method=req.method;
+ const started=Date.now();res.once('finish',()=>{if(storage.operations){storage.operations.push({method,status:res.statusCode,ms:Date.now()-started});if(storage.operations.length>100)storage.operations.shift();}});
  if(stopping){res.writeHead(503,{'Connection':'close'}).end();return;}
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
@@ -37,8 +38,8 @@ async function startDav(storage){
  }
  if(!entry){res.writeHead(404).end();return;}
  if(method==='PROPFIND'){
- const depth=req.headers.depth||'infinity';if(!['0','1'].includes(depth)){res.writeHead(403).end();return;}
- const rows=[entry,...(entry.dir&&depth==='1'?tree.children(p):[])].map(n=>'<D:response><D:href>'+xml(href(n.path,n.dir))+'</D:href><D:propstat><D:prop><D:resourcetype>'+(n.dir?'<D:collection/>':'')+'</D:resourcetype><D:getcontentlength>'+(n.size||0)+'</D:getcontentlength><D:getlastmodified>Fri, 25 Dec 2026 00:00:00 GMT</D:getlastmodified></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>');
+ const depth=req.headers.depth||'0';if(!['0','1'].includes(depth)){res.writeHead(403).end();return;}
+ const rows=[entry,...(entry.dir&&depth==='1'?tree.children(p):[])].map(n=>'<D:response><D:href>'+xml(href(n.path,n.dir))+'</D:href><D:propstat><D:prop><D:resourcetype>'+(n.dir?'<D:collection/>':'')+'</D:resourcetype><D:getcontentlength>'+(n.size||0)+'</D:getcontentlength><D:getlastmodified>Fri, 25 Dec 2026 00:00:00 GMT</D:getlastmodified>'+(!n.dir?'<D:getetag>"'+xml(n.sha256||n.parts?.map(p=>p.id).join('-')||n.size)+'"</D:getetag><D:getcontenttype>application/octet-stream</D:getcontenttype>':'')+'</D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>');
  res.writeHead(207,{'Content-Type':'application/xml; charset=utf-8'}).end('<?xml version="1.0"?><D:multistatus xmlns:D="DAV:">'+rows.join('')+'</D:multistatus>');return;}
  if(!['GET','HEAD'].includes(method)||entry.dir){res.writeHead(405).end();return;}
  let range;try{range=parseRange(req.headers.range,entry.size);}catch{res.writeHead(416,{'Content-Range':'bytes */'+entry.size}).end();return;}
@@ -46,7 +47,7 @@ async function startDav(storage){
  const headers={'Accept-Ranges':'bytes','Content-Length':range.end-range.start+1,'Content-Type':'application/octet-stream'};
  if(range.partial)headers['Content-Range']='bytes '+range.start+'-'+range.end+'/'+entry.size;
  if(method==='HEAD'||!entry.size){res.writeHead(range.partial?206:200,headers).end();return;}
- active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);try{for await(const data of storage.read(entry,range.start,range.end,controller.signal)){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}finally{res.off('close',stop);active--;}
+ active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);res.setTimeout(20000,()=>{controller.abort();res.destroy();});try{for await(const data of storage.read(entry,range.start,range.end,controller.signal)){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}finally{res.off('close',stop);active--;}
  }catch{if(res.headersSent)res.destroy();else res.writeHead(502).end();}
  });
  server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});

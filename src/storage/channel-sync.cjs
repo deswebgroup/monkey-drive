@@ -1,0 +1,20 @@
+'use strict';
+const {valid}=require('./tree.cjs');
+function deadline(p,ms=15000){let timer;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo de espera remoto agotado')),ms);})]).finally(()=>clearTimeout(timer));}
+function candidate(msg){
+ const d=msg.document,size=Number(d?.size),name=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
+ if(!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0||!name)return null;
+ const m=/^Monkey Drive \/ (.+) \/ ([^/]+) \/ 0$/.exec(msg.message||'');
+ if(!m||m[2]!==name||!/\.(mkv|mp4|avi|mov|m4v|ts|webm|mpg|mpeg)$/i.test(name))return null;
+ const path=m[1]+'/'+name;if(!valid(path)||!/^(Movies|Series)\//.test(path))return null;
+ return {path,dir:false,size,parts:[{id:msg.id,size}],recovered:true};
+}
+function reconcile(nodes,messages,jobs=[]){
+ const next=nodes.slice(),known=new Set(nodes.flatMap(n=>(n.parts||[]).map(p=>p.id))),paths=new Set(nodes.map(n=>n.path.toLowerCase())),blocked=new Set(jobs.map(j=>j.path.toLowerCase()));let added=0,skipped=0;
+ for(const msg of messages){const n=candidate(msg);if(!n||known.has(msg.id)||paths.has(n.path.toLowerCase())||blocked.has(n.path.toLowerCase())){skipped++;continue;}
+ const parents=n.path.split('/').slice(0,-1);let p='',conflict=false;for(const part of parents){p=p?p+'/'+part:part;const existing=next.find(x=>x.path.toLowerCase()===p.toLowerCase());if(existing&&!existing.dir){conflict=true;break;}}
+ if(conflict){skipped++;continue;}p='';for(const part of parents){p=p?p+'/'+part:part;if(!paths.has(p.toLowerCase())){next.push({path:p,dir:true});paths.add(p.toLowerCase());}}
+ next.push(n);paths.add(n.path.toLowerCase());known.add(msg.id);added++;
+ }return {nodes:next,added,skipped};
+}
+module.exports={deadline,candidate,reconcile};

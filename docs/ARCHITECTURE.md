@@ -40,3 +40,5 @@ Alpha 10 sustituye la subida GramJS uploadFile por lotes MTProto SaveFilePart/Sa
 Alpha 11: lectura parcial paralela y ordenada, pool global de 12 bloques, primer bloque inmediato, cancelación de nuevos lotes al cerrar cliente. Admisión hasta 12 GET; caché LRU y coalescencia existentes. Sin límite artificial de tasa; concurrencia y recursos acotados. No garantiza 1 Gbps ni prioridad sobre lecturas exclusivamente locales.
 
 Alpha 12: parada explícita del motor, admisión cerrada, pausa cooperativa, cola de recuperación bajo autorización; primer arranque de versión sin montaje automático. Instalación permite pendientes inactivos. No elimina archivos remotos.
+
+Alpha 13: reconciliación aditiva de últimos 1000 mensajes con caption conocido, no reconstrucción completa de segmentos ni borrados. Aísla caché VFS previa sin borrarla, acota espera de lectura visible y conserva operaciones remotas en vuelo hasta respuesta. Diagnóstico HTTP sin nombres ni credenciales.
