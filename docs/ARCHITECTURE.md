@@ -50,3 +50,7 @@ Alpha 15: lectura directa upload.GetFile mediante sender del DC, reintentos acot
 Alpha 16: comprobación de documento y primer bloque antes de registrar segmento, reconciliación conservadora por ID explícitamente eliminado; no elimina documentos remotos. Caché VFS nueva. No reconstruye segmentos desconocidos ni garantiza integridad completa por prueba parcial.
 
 Alpha 17: reconciliación por inventario completo de documentos, periódica y manual, sin borrar documentos remotos. Índice local conserva rutas existentes válidas; recuperación de documentos completos por caption. No es sincronización bidireccional completa.
+
+
+## Alpha 18 (implementación experimental)
+Índice local JSON atómico y diario remoto de rutas, no SQLite. Operaciones de ruta publican un registro fragmentado con marcador de commit y hash antes de confirmar el cambio local. Documentos y captions originales se conservan; un cliente Alpha 18 reconstruye rutas desde diario y documentos existentes. La sincronización periódica rechaza registros comprometidos incompletos y conflictos. No es un protocolo de edición distribuida multiusuario; usar un escritor a la vez. Cola concurrente de hasta tres trabajos, pool de 12 bloques de carga con reducción de concurrencia durante reproducción. Hash remoto previo a limpieza del staging. Historial local persistente.

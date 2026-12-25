@@ -10,11 +10,11 @@ class Tree{
  async persist(nodes){await fs.mkdir(path.dirname(this.file),{recursive:true});const tmp=this.file+'.'+randomUUID()+'.tmp';try{const f=await fs.open(tmp,'wx');try{await f.writeFile(JSON.stringify(nodes));await f.sync();}finally{await f.close();}await fs.rename(tmp,this.file);}finally{await fs.rm(tmp,{force:true});}}
  get(p){return p===''?{path:'',dir:true}:this.nodes.find(n=>key(n.path)===key(p));}
  children(p){return this.nodes.filter(n=>key(n.path.split('/').slice(0,-1).join('/'))===key(p));}
- change(fn){const work=this.tail.then(async()=>{const next=fn(this.nodes);await this.persist(next);this.nodes=next;});this.tail=work.catch(()=>{});return work;}
+ change(fn){const work=this.tail.then(async()=>{const next=await fn(this.nodes);await this.persist(next);this.nodes=next;});this.tail=work.catch(()=>{});return work;}
  parent(p){return this.get(p.split('/').slice(0,-1).join('/'));}
- async mkdir(p){return this.change(nodes=>{if(!valid(p)||this.get(p)||!this.parent(p)?.dir)throw Error('Carpeta inválida');return [...nodes,{path:p,dir:true}];});}
+ async mkdir(p,publish){return this.change(async nodes=>{if(!valid(p)||this.get(p)||!this.parent(p)?.dir)throw Error('Carpeta inválida');const n={path:p,dir:true};if(publish)await publish({op:'mkdir',to:p,nodes:[n]});return [...nodes,n];});}
  async put(p,entry){return this.change(nodes=>{if(!valid(p)||!this.parent(p)?.dir||this.get(p)?.dir)throw Error('Ruta inválida');return [...nodes.filter(n=>key(n.path)!==key(p)),{...entry,path:p,dir:false}];});}
- async move(a,b){return this.change(nodes=>{const n=this.get(a);if(!a||!valid(b)||!n||!this.parent(b)?.dir||key(b).startsWith(key(a)+'/')||(this.get(b)&&key(a)!==key(b)))throw Error('Movimiento inválido');return nodes.map(x=>key(x.path)===key(a)||key(x.path).startsWith(key(a)+'/')?{...x,path:b+x.path.slice(a.length)}:x);});}
+ async move(a,b,publish){return this.change(async nodes=>{const n=this.get(a);if(!a||!valid(b)||!n||!this.parent(b)?.dir||key(b).startsWith(key(a)+'/')||(this.get(b)&&key(a)!==key(b)))throw Error('Movimiento inválido');const affected=x=>key(x.path)===key(a)||key(x.path).startsWith(key(a)+'/');const moved=nodes.filter(affected).map(x=>({...x,path:b+x.path.slice(a.length)}));if(publish){if(!/^(Movies|Series)\//.test(a)||!/^(Movies|Series)\//.test(b))throw Error('Raíces protegidas');await publish({op:'move',from:a,to:b,nodes:moved});}return nodes.map(x=>affected(x)?{...x,path:b+x.path.slice(a.length)}:x);});}
  async remove(p){return this.change(nodes=>{if(!p||!this.get(p))throw Error('Ruta inválida');return nodes.filter(x=>key(x.path)!==key(p)&&!key(x.path).startsWith(key(p)+'/'));});}
 }
 module.exports={Tree,valid};

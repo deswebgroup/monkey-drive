@@ -1,6 +1,7 @@
 'use strict';
 const {documentOf}=require('./document-check.cjs');
 const {valid}=require('./tree.cjs');
+const {records,replay}=require('./path-journal.cjs');
 function deadline(p,ms=15000){let timer;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo de espera remoto agotado')),ms);})]).finally(()=>clearTimeout(timer));}
 function candidate(msg){
  const d=documentOf(msg),size=Number(d?.size),name=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
@@ -21,8 +22,9 @@ function reconcile(nodes,messages,jobs=[]){
 function authoritative(nodes,messages,jobs=[]){
  const ids=new Set(messages.filter(m=>documentOf(m)).map(m=>m.id));
  const retained=nodes.filter(n=>n.dir||((n.parts||[]).length>0&&n.parts.every(p=>ids.has(p.id))));
- const sorted=messages.slice().sort((a,b)=>b.id-a.id);
- const result=reconcile(retained,sorted,jobs.filter(j=>j.state!=='cancelado'));
+ const journal=records(messages);const state=journal.length?replay(retained,messages,journal,candidate,documentOf):{nodes:retained,messages};
+ const sorted=state.messages.slice().sort((a,b)=>b.id-a.id);
+ const result=reconcile(state.nodes,sorted,jobs.filter(j=>j.state!=='cancelado'));
  return {...result,removed:nodes.length-retained.length};
 }
 module.exports={deadline,candidate,reconcile,authoritative};

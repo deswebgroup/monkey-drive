@@ -1,0 +1,11 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {encode,records}=require('../src/storage/path-journal.cjs'),{authoritative}=require('../src/storage/channel-sync.cjs');
+const doc={id:1,message:'Monkey Drive / Series / Old / a.mkv / 0',document:{size:123,attributes:[{fileName:'a.mkv'}]}};
+const node={path:'Series/New/a.mkv',dir:false,size:123,parts:[{id:1,size:123}]};
+const op={op:'move',from:'Series/Old',to:'Series/New',nodes:[{path:'Series/New',dir:true},node]};
+const journal=encode(op).map((message,i)=>({id:i+10,message}));
+test('rename survives fresh index without reupload',()=>{const result=authoritative([],[doc,...journal]);assert.deepEqual(result.nodes.find(n=>!n.dir),node);assert.equal(result.nodes.some(n=>n.path==='Series/Old/a.mkv'),false);});
+test('uncommitted journal ignored',()=>{assert.equal(records(journal.slice(0,-1)).length,0);});
+test('missing committed journal chunk fails closed',()=>{assert.throws(()=>records(journal.slice(-1)),/incompleto/);});
+test('deleted document not resurrected',()=>{assert.equal(authoritative([],journal).nodes.filter(n=>!n.dir).length,0);});
+test('repeat sync retains exactly one file',()=>{const first=authoritative([],[doc,...journal]);const second=authoritative(first.nodes,[doc,...journal]);assert.equal(second.nodes.filter(n=>!n.dir).length,1);});

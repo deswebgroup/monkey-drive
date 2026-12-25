@@ -9,7 +9,7 @@ const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'
 function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return p.join('/');}
 const href=(p,dir)=>'/'+p.split('/').map(encodeURIComponent).join('/')+(dir&&p?'/':'');
 async function startDav(storage){
- const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=false,stopping=false;const sockets=new Set();
+ const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=0,metadata=false,stopping=false,reserved=0;const paths=new Set();const sockets=new Set();
  const tree=storage.tree;
  const server=http.createServer({requestTimeout:0},async(req,res)=>{
  try{
@@ -21,20 +21,20 @@ async function startDav(storage){
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
  if(storage.queue.paused){res.writeHead(503,{'Retry-After':'30'}).end();return;}
- if(writing||storage.queue.running){res.writeHead(503,{'Retry-After':'2'}).end();return;}writing=true;
+ const put=method==='PUT';const k=p.toLowerCase();if(metadata||paths.has(k)||(!put&&(writing||storage.queue.running))||(put&&(writing>=3||storage.queue.active?.size>=3))){res.writeHead(503,{'Retry-After':'2'}).end();return;}writing++;paths.add(k);if(!put)metadata=true;
  try{
  if(!p){res.writeHead(403).end();return;}
  if(storage.queue.jobs.some(j=>j.path.toLowerCase()===p.toLowerCase()||j.path.toLowerCase().startsWith(p.toLowerCase()+'/'))){res.writeHead(409).end();return;}
- if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p);res.writeHead(201).end();return;}
+ if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
  if(method==='DELETE'){if(!entry){res.writeHead(404).end();return;}await tree.remove(p);res.writeHead(204).end();return;}
- if(method==='MOVE'){if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}await tree.move(p,target);res.writeHead(201).end();return;}
+ if(method==='MOVE'){if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}if(storage.queue.jobs.some(j=>j.path.toLowerCase()===target.toLowerCase()||j.path.toLowerCase().startsWith(target.toLowerCase()+'/'))){res.writeHead(409).end();return;}await tree.move(p,target,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
  if(storage.queue.blocked(p)){res.writeHead(403).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){res.writeHead(409).end();return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
- try{const size=Number(req.headers['content-length']);if(!canStage((await diskSpace(storage.spool)).free,size)){res.writeHead(507).end();return;}let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
+ let reservation=0;try{const size=Number(req.headers['content-length']);const free=(await diskSpace(storage.spool)).free;if(!canStage(free-reserved,size)){res.writeHead(507).end();return;}reserved+=size;reservation=size;let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
  const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);if(stopping||storage.queue.paused){j.state='pausado';await storage.queue.save(j);res.writeHead(503).end();return;}const done=await storage.queue.run(j);res.writeHead(done?(entry?204:201):403).end();}
- catch{if(!storage.queue.jobs.some(j=>j.id===id))await fs.rm(temp,{force:true}).catch(()=>{});if(!res.destroyed)res.writeHead(502).end();}return;
- }finally{writing=false;}
+ catch{if(!storage.queue.jobs.some(j=>j.id===id))await fs.rm(temp,{force:true}).catch(()=>{});if(!res.destroyed)res.writeHead(502).end();}finally{reserved-=reservation;}return;
+ }finally{writing--;paths.delete(k);if(!put)metadata=false;}
  }
  if(!entry){res.writeHead(404).end();return;}
  if(method==='PROPFIND'){
