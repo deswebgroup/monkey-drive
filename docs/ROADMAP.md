@@ -16,3 +16,5 @@ Código inicial de autenticación, almacenamiento, WebDAV, montaje, escritorio y
 Alpha 4: validar progreso, concurrencia, lecturas parciales, reanudación, accesos directos y reproducción real antes de aprobar piloto.
 
 Validar archivos de 1.5 y 4 GB con cuenta estándar y Premium, memoria, integridad y recuperación a nivel documento.
+
+Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; completar backup remoto, deduplicación, reconexión, horarios y actualizador autenticado.

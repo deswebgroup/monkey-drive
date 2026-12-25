@@ -1,0 +1,4 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');const {BlockCache,canStage,workersFor,GiB}=require('../src/storage/policy.cjs');
+test('reserva espacio sin borrar archivos',()=>{assert.equal(canStage(12*GiB,2*GiB),true);assert.equal(canStage(11*GiB,2*GiB),false);assert.equal(canStage(20*GiB,NaN),false);});
+test('prioridad en el siguiente documento',()=>{assert.equal(workersFor(1,false),1);assert.equal(workersFor(0,true),1);assert.equal(workersFor(0,false),3);});
+test('cache LRU y coalescencia',async()=>{const c=new BlockCache(8);let calls=0;const load=async()=>{calls++;return Buffer.alloc(4,1);};await Promise.all([c.get('a',load),c.get('a',load)]);assert.equal(calls,1);await c.get('b',load);await c.get('a',load);await c.get('c',load);assert.equal(c.bytes,8);assert.equal(c.items.has('b'),false);});

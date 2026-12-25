@@ -2,6 +2,8 @@
 const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
 const {randomBytes,timingSafeEqual,randomUUID}=require('node:crypto');
 const {pipeline}=require('node:stream/promises'),{createWriteStream}=require('node:fs');
+const {diskSpace,canStage}=require('./policy.cjs');
+const {Transform}=require('node:stream');
 const {parseRange}=require('./ranges.cjs'),{valid}=require('./tree.cjs');
 const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
 function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return p.join('/');}
@@ -25,7 +27,7 @@ async function startDav(storage){
  if(method==='MOVE'){if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}await tree.move(p,target);res.writeHead(201).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){res.writeHead(409).end();return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
- try{await pipeline(req,createWriteStream(temp,{flags:'wx'}));const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
+ try{const size=Number(req.headers['content-length']);if(!canStage((await diskSpace(storage.spool)).free,size)){res.writeHead(507).end();return;}let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
  const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);await storage.queue.run(j);res.writeHead(entry?204:201).end();}
  catch{if(!res.destroyed)res.writeHead(502).end();}return;
  }finally{writing=false;}

@@ -7,6 +7,7 @@ const {authenticate,validateCredentials}=require('../auth/engine.cjs');
 const {createVault}=require('../auth/vault.cjs');
 const {Catalog}=require('../storage/catalog.cjs');
 const {Tree}=require('../storage/tree.cjs');
+const {diskSpace}=require('../storage/policy.cjs');
 const {Queue}=require('../storage/queue.cjs');
 const {TelegramStorage}=require('../storage/telegram.cjs');
 const {startDav}=require('../storage/dav.cjs');
@@ -49,7 +50,7 @@ app.whenReady().then(async()=>{
  if(app.isPackaged){const shell=require('electron').shell;for(const dir of [app.getPath('desktop'),path.join(app.getPath('appData'),'Microsoft','Windows','Start Menu','Programs')]){const shortcut=path.join(dir,'Monkey Drive.lnk');try{await fs.access(shortcut);shell.writeShortcutLink(shortcut,'update',{icon:path.join(process.resourcesPath,'vendor','monkey.ico'),iconIndex:0});}catch{}}}
  root=path.join(app.getPath('userData'),'local');config={...defaults};try{config={...defaults,...JSON.parse(await fs.readFile(path.join(root,'config.json'),'utf8'))};letter(config.drive);}catch(e){if(e.code!=='ENOENT'){dialog.showErrorBox('Monkey Drive','Configuración inválida. No se inició el motor.');app.quit();return;}}
  config.rclone=path.join(app.isPackaged?process.resourcesPath:app.getAppPath(),'vendor','rclone.exe');try{await fs.access(config.rclone);}catch{config.rclone='';}
- register('state',()=>status());register('login',(mode,input)=>{if(!['qr','phone','resume'].includes(mode))throw Error('Modo inválido');return login(mode,input).then(async()=>{if(config.rclone&&!child){try{await doMount();}catch{}}return status();});});
+ register('state',()=>status());register('diagnostics',async()=>{const disk=await diskSpace(root);return {free:disk.free,total:disk.total,connected:!!storage,mounted:!!child,version:app.getVersion(),pending:storage?.queue?.jobs.length||0,lastError:storage?.lastError||''};});register('updates',async()=>{await require('electron').shell.openExternal('https://github.com/deswebgroup/monkey-drive/releases');return null;});register('login',(mode,input)=>{if(!['qr','phone','resume'].includes(mode))throw Error('Modo inválido');return login(mode,input).then(async()=>{if(config.rclone&&!child){try{await doMount();}catch{}}return status();});});
  register('answer',v=>{if(typeof v!=='string'||v.length>256||!prompt)throw Error('Respuesta inválida');prompt.resolve(v);});
  register('settings',async v=>locked(async()=>{if(child)throw Error('Desmonta primero');config.drive=letter(v.drive);config.startup=v.startup===true;app.setLoginItemSettings({openAtLogin:config.startup});await save();return status();}));
 
