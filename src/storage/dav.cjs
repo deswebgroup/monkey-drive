@@ -25,11 +25,12 @@ async function startDav(storage){
  if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p);res.writeHead(201).end();return;}
  if(method==='DELETE'){if(!entry){res.writeHead(404).end();return;}await tree.remove(p);res.writeHead(204).end();return;}
  if(method==='MOVE'){if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}await tree.move(p,target);res.writeHead(201).end();return;}
+ if(storage.queue.blocked(p)){res.writeHead(403).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){res.writeHead(409).end();return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
  try{const size=Number(req.headers['content-length']);if(!canStage((await diskSpace(storage.spool)).free,size)){res.writeHead(507).end();return;}let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
- const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);await storage.queue.run(j);res.writeHead(entry?204:201).end();}
- catch{if(!res.destroyed)res.writeHead(502).end();}return;
+ const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);const done=await storage.queue.run(j);res.writeHead(done?(entry?204:201):403).end();}
+ catch{if(!storage.queue.jobs.some(j=>j.id===id))await fs.rm(temp,{force:true}).catch(()=>{});if(!res.destroyed)res.writeHead(502).end();}return;
  }finally{writing=false;}
  }
  if(!entry){res.writeHead(404).end();return;}

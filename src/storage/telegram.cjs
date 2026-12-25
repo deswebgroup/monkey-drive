@@ -14,33 +14,33 @@ class TelegramStorage{
  async detectLimit(){this.premium=false;this.limit=segmentLimit(false);try{const me=await this.client.getMe();this.premium=me?.premium===true;let config={};try{const r=await this.client.invoke(new Api.help.GetAppConfig({hash:0}));for(const x of r?.config?.value||[]){if(x.value instanceof Api.JsonNumber)config[x.key]=x.value.value;}}catch{}this.limit=segmentLimit(this.premium,config);}catch{}return this.limit;}
  async uploadFile(filename,group,virtualName,checkpoint={}){
  const name=virtualName||path.basename(filename);if(!safeName(name))throw Error('Nombre inválido');if(this.busy)throw Error('Transferencia en curso');
- this.busy=true;let source,dir;try{
- await this.detectLimit();source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
+ this.busy=true;const signal=checkpoint.signal;let source,dir;try{signal?.throwIfAborted();
+ await this.detectLimit();signal?.throwIfAborted();source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
  const parts=Array.isArray(checkpoint.parts)?checkpoint.parts.slice():[];let confirmed=parts.reduce((a,p)=>a+p.size,0);
  if(parts.some(p=>!Number.isSafeInteger(p.size)||p.size<=0||!Number.isSafeInteger(p.id)||p.id<=0)||confirmed>stat.size)throw Error('Checkpoint inválido');
  this.transfer={name,path:group,state:'subiendo',size:stat.size,bytes:confirmed,confirmed,segments:parts.length,mbps:0,updated:Date.now()};
  const started=Date.now();const initial=confirmed;
  const update=(bytes)=>{const now=Date.now();this.transfer.bytes=bytes;this.transfer.mbps=Math.max(0,(bytes-initial)*8/Math.max(1000,now-started)/1000);this.transfer.updated=now;};
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-drive-'));const hash=createHash('sha256');
- for(let offset=0;offset<stat.size;){
+ for(let offset=0;offset<stat.size;){signal?.throwIfAborted();
  const existing=offset<confirmed?parts.find((p,i)=>parts.slice(0,i).reduce((a,x)=>a+x.size,0)===offset):null;
  const size=existing?existing.size:nextSize(stat.size-offset,this.limit);
  if(offset+size>stat.size)throw Error('Checkpoint inválido');
- if(existing){await copyRange(source,null,offset,size,hash);}
+ if(existing){await copyRange(source,null,offset,size,hash,signal);}
  else{const whole=offset===0&&size===stat.size;
  const local=whole?filename:path.join(dir,'segment-'+parts.length+'.bin');
  this.transfer.state='preparando';let target;try{if(!whole){if(!canStage((await diskSpace(dir)).free,size))throw Error('Espacio insuficiente para preparar segmento');target=await fs.open(local,'wx');}await copyRange(source,target,offset,size,hash);}finally{if(target)await target.close();}
  this.transfer.state='subiendo';
  const remoteName=whole?name:'segment-'+parts.length+'.bin';
- const uploaded=await this.client.uploadFile({file:new CustomFile(remoteName,size,local),workers:workersFor(this.downloads,Date.now()-this.lastRead<15000),maxBufferSize:1024*1024,onProgress:v=>{const n=Number(v);if(Number.isFinite(n))update(confirmed+Math.floor(Math.max(0,Math.min(1,n))*size));}});
+ const progress=v=>{const n=Number(v);if(Number.isFinite(n)&&!signal?.aborted)update(confirmed+Math.floor(Math.max(0,Math.min(1,n))*size));};Object.defineProperty(progress,'isCanceled',{get:()=>!!signal?.aborted});signal?.throwIfAborted();const uploaded=await this.client.uploadFile({file:new CustomFile(remoteName,size,local),workers:1,maxBufferSize:1024*1024,onProgress:progress});signal?.throwIfAborted();
  const msg=await this.client.sendFile(this.peer,{file:uploaded,attributes:[new Api.DocumentAttributeFilename({fileName:remoteName})],forceDocument:true,parseMode:undefined,silent:true,caption:'Monkey Drive / '+group+' / '+name+' / '+parts.length});
  if(!msg.id||Number(msg.document?.size)!==size)throw Error('Subida no confirmada');
- parts.push({id:msg.id,size});confirmed+=size;this.transfer.confirmed=confirmed;this.transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);if(!whole)await fs.unlink(local);}
+ parts.push({id:msg.id,size});confirmed+=size;this.transfer.confirmed=confirmed;this.transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);signal?.throwIfAborted();if(!whole)await fs.unlink(local);}
  offset+=size;
  }
  const after=await source.stat();if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs)throw Error('Archivo cambió');
  this.transfer.state='confirmando';return {size:stat.size,sha256:hash.digest('hex'),parts};
- }catch(e){if(this.transfer)this.transfer.state='error';this.lastError='Transferencia no completada; revisar conexión y espacio.';throw e;}finally{if(source)await source.close();if(dir)await fs.rm(dir,{recursive:true,force:true});this.busy=false;}
+ }catch(e){if(this.transfer)this.transfer.state=signal?.aborted?'cancelado':'error';this.lastError='Transferencia no completada; revisar conexión y espacio.';throw e;}finally{if(source)await source.close();if(dir)await fs.rm(dir,{recursive:true,force:true});this.busy=false;}
  }
  async *read(entry,start,end){
  this.downloads++;try{let base=0;for(const p of entry.parts){const last=base+p.size-1;if(last>=start&&base<=end){

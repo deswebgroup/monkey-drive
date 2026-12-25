@@ -32,3 +32,5 @@ Alpha 6: descarga bajo demanda desde API pública, selección numérica de versi
 Alpha 7: shell de escritorio con ocho vistas, navegación local, métricas mediante IPC existente y actividad observada durante la sesión. No cambia el índice, autenticación ni protocolo de almacenamiento. Mantiene actualizador público Alpha 6.
 
 Alpha 8: tema compartido por tokens, no dependencia del panel ni de la VPS. Navegación plegable local y resumen simplificado. Actualizador y almacenamiento sin modificaciones.
+
+Alpha 9: idempotencia por ruta, tamaño y SHA256 antes de transferir; reemplazo de contenido existente bloqueado. Cancelación cooperativa y bloqueo persistente de ruta; no borrar referencias remotas. Un worker temporalmente para limitar operaciones en vuelo. Lectura GET/HEAD no cambia índice. No garantiza cancelar copias aún en caché VFS ni detener reintentos locales.
