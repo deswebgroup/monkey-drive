@@ -30,3 +30,5 @@ Alpha 5 inicial: caché por bloques LRU y coalescencia, read-ahead VFS, reserva 
 Alpha 6: descarga bajo demanda desde API pública, selección numérica de versiones alpha y verificación SHA256; instalación manual confirmada con unidad desmontada. Requiere distribución pública y firma de código pendiente.
 
 Alpha 7: shell de escritorio con ocho vistas, navegación local, métricas mediante IPC existente y actividad observada durante la sesión. No cambia el índice, autenticación ni protocolo de almacenamiento. Mantiene actualizador público Alpha 6.
+
+Alpha 8: tema compartido por tokens, no dependencia del panel ni de la VPS. Navegación plegable local y resumen simplificado. Actualizador y almacenamiento sin modificaciones.

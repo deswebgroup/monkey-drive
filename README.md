@@ -2,7 +2,7 @@
 
 Aplicación de escritorio propia de DESWEBGROUP para almacenamiento virtual de medios autorizados mediante Telegram, con integración local con Plex en Windows x64.
 
-**Estado: Alpha 7 experimental. Alpha 6 instalada y consulta de actualizaciones pública observada. Rediseño pendiente de validación Windows.**
+**Estado: Alpha 8 experimental. Alpha 7 instalada; subida observada en Lenovo. Tema Monkey Panel pendiente de validación visual.**
 
 ## Objetivo
 Montar una unidad configurable (T: por defecto) con Movies y Series en el Lenovo. Lectura bajo demanda, caché acotada, escritura desde el Explorador, arranque automático desatendido y recuperación ante desconexiones. Contenido hasta 1080p. La VPS y Monkey TV Control permanecen independientes.
