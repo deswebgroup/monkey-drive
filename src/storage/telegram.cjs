@@ -7,7 +7,7 @@ const {segmentLimit,nextSize,copyRange}=require('./segmentation.cjs');
 const {randomBytes}=require('node:crypto');
 const {sendParts,readAt,concurrency}=require('./adaptive-upload.cjs');
 const {ReadPool,orderedRange,BLOCK}=require('./parallel-read.cjs');
-const {downloadOptions}=require('./download-options.cjs');
+const {remoteBlock}=require('./remote-block.cjs');
 const {deadline,reconcile}=require('./channel-sync.cjs');
 const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
@@ -19,7 +19,7 @@ class TelegramStorage{
  try{const messages=await deadline(this.client.getMessages(this.peer,{limit:1000}),30000);let result;await this.tree.change(nodes=>{result=reconcile(nodes,messages,this.queue.jobs);return result.nodes;});this.syncState={state:'completado',added:result.added,scanned:messages.length,skipped:result.skipped};}
  catch{this.syncState={state:'error'};this.lastError='No se pudo sincronizar el canal; índice local conservado.';}
  }
- async document(p){const cached=this.documents.get(p.id);if(cached&&Date.now()-cached.t<60000)return cached.doc;const [msg]=await deadline(this.client.getMessages(this.peer,{ids:[p.id]}));if(!msg?.document||Number(msg.document.size)!==p.size)throw Error('Segmento no disponible');this.documents.set(p.id,{t:Date.now(),doc:msg.document});if(this.documents.size>128)this.documents.delete(this.documents.keys().next().value);return msg.document;}
+ async document(p,fresh=false){const cached=this.documents.get(p.id);if(!fresh&&cached&&Date.now()-cached.t<60000)return cached.doc;const [msg]=await deadline(this.client.getMessages(this.peer,{ids:[p.id]}));if(!msg?.document||Number(msg.document.size)!==p.size)throw Error('Segmento no disponible');this.documents.set(p.id,{t:Date.now(),doc:msg.document});if(this.documents.size>128)this.documents.delete(this.documents.keys().next().value);return msg.document;}
  async detectLimit(){this.premium=false;this.limit=segmentLimit(false);try{const me=await this.client.getMe();this.premium=me?.premium===true;let config={};try{const r=await this.client.invoke(new Api.help.GetAppConfig({hash:0}));for(const x of r?.config?.value||[]){if(x.value instanceof Api.JsonNumber)config[x.key]=x.value.value;}}catch{}this.limit=segmentLimit(this.premium,config);}catch{}return this.limit;}
  async uploadFile(filename,group,virtualName,checkpoint={}){
  const name=virtualName||path.basename(filename);if(!safeName(name))throw Error('Nombre inválido');if(this.busy)throw Error('Transferencia en curso');
@@ -58,14 +58,14 @@ class TelegramStorage{
  }
  async *read(entry,start,end,signal){
  this.downloads++;this.lastRead=Date.now();try{let base=0;for(const p of entry.parts){const last=base+p.size-1;if(last>=start&&base<=end){
- const lo=Math.max(0,start-base),hi=Math.min(p.size-1,end-base);const doc=await this.document(p);
+ const lo=Math.max(0,start-base),hi=Math.min(p.size-1,end-base);
  yield* orderedRange({lo,hi,size:p.size,signal,width:Math.max(1,Math.floor(12/this.downloads)),load:async pos=>{
  this.lastRead=Date.now();signal?.throwIfAborted();
  return deadline(this.blockCache.get(p.id+':'+p.size+':'+pos,()=>this.readPool.run(async()=>{
- for await(const raw of this.client.iterDownload(downloadOptions(Api,doc,this.peer,p.id,pos,p.size,BLOCK,bigInt))){const b=Buffer.from(raw);if(b.length!==Math.min(BLOCK,p.size-pos))throw Error('Bloque incompleto');this.downSamples.push({t:Date.now(),n:b.length});return b;}throw Error('Bloque ausente');
+ const b=await remoteBlock({client:this.client,Api,bigInt,document:fresh=>this.document(p,fresh),offset:pos,size:p.size,block:BLOCK});this.downSamples.push({t:Date.now(),n:b.length});return b;
  })),15000);}});
 
- }base+=p.size;if(base>end)break;}}catch(e){this.lastError='Lectura remota fallida: '+(e.message==='Tiempo de espera remoto agotado'?'tiempo agotado':/cast/i.test(e.message||'')?'referencia MTProto inválida':/FILE_REFERENCE/i.test(e.errorMessage||e.message||'')?'referencia vencida':/Bloque incompleto/.test(e.message||'')?'bloque incompleto':'documento o bloque no disponible');throw e;}finally{this.downloads--;}
+ }base+=p.size;if(base>end)break;}}catch(e){this.lastError='Lectura remota fallida: '+(e.message==='Tiempo de espera remoto agotado'?'tiempo agotado':/cast/i.test(e.message||'')?'referencia MTProto inválida':/FILE_REFERENCE/i.test(e.errorMessage||e.message||'')?'referencia vencida':/Bloque incompleto/.test(e.message||'')?'bloque incompleto':'documento o bloque no disponible')+' ['+String(e.errorMessage||e.name||'Error').replace(/[^A-Za-z0-9_ -]/g,'').slice(0,80)+']';throw e;}finally{this.downloads--;}
  }
 }
 module.exports={TelegramStorage};
