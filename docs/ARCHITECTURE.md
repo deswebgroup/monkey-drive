@@ -34,3 +34,5 @@ Alpha 7: shell de escritorio con ocho vistas, navegación local, métricas media
 Alpha 8: tema compartido por tokens, no dependencia del panel ni de la VPS. Navegación plegable local y resumen simplificado. Actualizador y almacenamiento sin modificaciones.
 
 Alpha 9: idempotencia por ruta, tamaño y SHA256 antes de transferir; reemplazo de contenido existente bloqueado. Cancelación cooperativa y bloqueo persistente de ruta; no borrar referencias remotas. Un worker temporalmente para limitar operaciones en vuelo. Lectura GET/HEAD no cambia índice. No garantiza cancelar copias aún en caché VFS ni detener reintentos locales.
+
+Alpha 10 sustituye la subida GramJS uploadFile por lotes MTProto SaveFilePart/SaveBigFilePart de 512 KiB usando invoke, hasta 12 solicitudes y 1 durante lectura remota reciente. Respeta espera de servidor, no aplica limitador Mbps; cancelación no abandona promesas en vuelo. El documento solo se publica tras confirmar bloques. No garantiza saturar red ni prioridad Plex cuando toda lectura ocurre en caché VFS.

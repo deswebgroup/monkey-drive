@@ -4,13 +4,14 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 const {createHash}=require('node:crypto');
 const {safeName}=require('./catalog.cjs');
 const {segmentLimit,nextSize,copyRange}=require('./segmentation.cjs');
-const {CustomFile}=require('telegram/client/uploads');
+const {randomBytes}=require('node:crypto');
+const {sendParts,readAt,concurrency}=require('./adaptive-upload.cjs');
 const BLOCK=512*1024;
-const {BlockCache,workersFor,diskSpace,canStage}=require('./policy.cjs');
+const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
  constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.busy=false;this.transfer=null;this.downloads=0;this.downBytes=0;this.downSamples=[];this.premium=false;this.limit=segmentLimit(false);this.blockCache=new BlockCache();this.lastRead=0;this.lastError='';}
  static async create(client){const result=await client.invoke(new Api.channels.CreateChannel({title:'Monkey Drive',about:'Almacenamiento privado de Monkey Drive',broadcast:true}));const channel=result.chats.find(c=>c instanceof Api.Channel);if(!channel)throw Error('No se pudo crear canal');return channel.id.toString();}
- snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?transfer.mbps:0;}return {cacheBytes:this.blockCache.bytes,cacheHits:this.blockCache.hits,priority:this.downloads>0||now-this.lastRead<15000,lastError:this.lastError,premium:this.premium,segmentLimit:this.limit,transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads};}
+ snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?(transfer.instantMbps??transfer.mbps):0;}return {cacheBytes:this.blockCache.bytes,cacheHits:this.blockCache.hits,priority:this.downloads>0||now-this.lastRead<15000,lastError:this.lastError,premium:this.premium,segmentLimit:this.limit,transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads};}
  async detectLimit(){this.premium=false;this.limit=segmentLimit(false);try{const me=await this.client.getMe();this.premium=me?.premium===true;let config={};try{const r=await this.client.invoke(new Api.help.GetAppConfig({hash:0}));for(const x of r?.config?.value||[]){if(x.value instanceof Api.JsonNumber)config[x.key]=x.value.value;}}catch{}this.limit=segmentLimit(this.premium,config);}catch{}return this.limit;}
  async uploadFile(filename,group,virtualName,checkpoint={}){
  const name=virtualName||path.basename(filename);if(!safeName(name))throw Error('Nombre inválido');if(this.busy)throw Error('Transferencia en curso');
@@ -19,8 +20,8 @@ class TelegramStorage{
  const parts=Array.isArray(checkpoint.parts)?checkpoint.parts.slice():[];let confirmed=parts.reduce((a,p)=>a+p.size,0);
  if(parts.some(p=>!Number.isSafeInteger(p.size)||p.size<=0||!Number.isSafeInteger(p.id)||p.id<=0)||confirmed>stat.size)throw Error('Checkpoint inválido');
  this.transfer={name,path:group,state:'subiendo',size:stat.size,bytes:confirmed,confirmed,segments:parts.length,mbps:0,updated:Date.now()};
- const started=Date.now();const initial=confirmed;
- const update=(bytes)=>{const now=Date.now();this.transfer.bytes=bytes;this.transfer.mbps=Math.max(0,(bytes-initial)*8/Math.max(1000,now-started)/1000);this.transfer.updated=now;};
+ const started=Date.now();const initial=confirmed;const samples=[{t:started,b:confirmed}];
+ const update=(bytes)=>{const now=Date.now();this.transfer.bytes=bytes;this.transfer.mbps=Math.max(0,(bytes-initial)*8/Math.max(1000,now-started)/1000);this.transfer.averageMbps=this.transfer.mbps;const cutoff=now-5000; samples.push({t:now,b:bytes});while(samples.length>1&&samples[1].t<cutoff)samples.shift();const first=samples[0];this.transfer.instantMbps=(bytes-first.b)*8/Math.max(1000,now-first.t)/1000;this.transfer.etaSeconds=this.transfer.mbps>0?Math.ceil((stat.size-bytes)*8/(this.transfer.mbps*1e6)):null;this.transfer.updated=now;};
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-drive-'));const hash=createHash('sha256');
  for(let offset=0;offset<stat.size;){signal?.throwIfAborted();
  const existing=offset<confirmed?parts.find((p,i)=>parts.slice(0,i).reduce((a,x)=>a+x.size,0)===offset):null;
@@ -29,10 +30,15 @@ class TelegramStorage{
  if(existing){await copyRange(source,null,offset,size,hash,signal);}
  else{const whole=offset===0&&size===stat.size;
  const local=whole?filename:path.join(dir,'segment-'+parts.length+'.bin');
- this.transfer.state='preparando';let target;try{if(!whole){if(!canStage((await diskSpace(dir)).free,size))throw Error('Espacio insuficiente para preparar segmento');target=await fs.open(local,'wx');}await copyRange(source,target,offset,size,hash);}finally{if(target)await target.close();}
+ this.transfer.state='preparando';let target;try{if(!whole){if(!canStage((await diskSpace(dir)).free,size))throw Error('Espacio insuficiente para preparar segmento');target=await fs.open(local,'wx');}await copyRange(source,target,offset,size,hash,signal);}finally{if(target)await target.close();}
  this.transfer.state='subiendo';
  const remoteName=whole?name:'segment-'+parts.length+'.bin';
- const progress=v=>{const n=Number(v);if(Number.isFinite(n)&&!signal?.aborted)update(confirmed+Math.floor(Math.max(0,Math.min(1,n))*size));};Object.defineProperty(progress,'isCanceled',{get:()=>!!signal?.aborted});signal?.throwIfAborted();const uploaded=await this.client.uploadFile({file:new CustomFile(remoteName,size,local),workers:1,maxBufferSize:1024*1024,onProgress:progress});signal?.throwIfAborted();
+ let uploaded;const handle=await fs.open(local,'r');try{
+ const fileId=bigInt(randomBytes(8).readBigInt64LE().toString()),large=size>10*1024*1024;
+ const md5=large?null:createHash('md5');if(md5){for(let at=0;at<size;at+=BLOCK){signal?.throwIfAborted();md5.update(await readAt(handle,at,Math.min(BLOCK,size-at)));}}
+ const count=await sendParts({size,signal,read:(at,n)=>readAt(handle,at,n),workers:()=>{const n=concurrency(this.downloads,Date.now()-this.lastRead<15000);this.transfer.workers=n;return n;},send:(index,total,bytes)=>this.client.invoke(large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes})),onProgress:bytes=>{if(!signal?.aborted){this.transfer.state='subiendo';update(confirmed+bytes);}},onWait:until=>{this.transfer.waitUntil=until;this.transfer.state='esperando Telegram';}});
+ uploaded=large?new Api.InputFileBig({id:fileId,parts:count,name:remoteName}):new Api.InputFile({id:fileId,parts:count,name:remoteName,md5Checksum:md5.digest('hex')});
+ }finally{await handle.close();}signal?.throwIfAborted();
  const msg=await this.client.sendFile(this.peer,{file:uploaded,attributes:[new Api.DocumentAttributeFilename({fileName:remoteName})],forceDocument:true,parseMode:undefined,silent:true,caption:'Monkey Drive / '+group+' / '+name+' / '+parts.length});
  if(!msg.id||Number(msg.document?.size)!==size)throw Error('Subida no confirmada');
  parts.push({id:msg.id,size});confirmed+=size;this.transfer.confirmed=confirmed;this.transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);signal?.throwIfAborted();if(!whole)await fs.unlink(local);}

@@ -1,0 +1,6 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {sendParts,concurrency,BLOCK}=require('../src/storage/adaptive-upload.cjs');
+test('concurrencia automática cambia entre lotes y cuenta bytes exactos',async()=>{let active=0,peak=0,readers=0,last=0,seen=[];const size=BLOCK*13+7;await sendParts({size,read:async(_a,n)=>Buffer.alloc(n),workers:()=>concurrency(readers,false),send:async(i)=>{active++;peak=Math.max(peak,active);await new Promise(r=>setImmediate(r));active--;seen.push(i);readers=1;return true;},onProgress:b=>last=b});assert.equal(peak,12);assert.equal(last,size);assert.equal(new Set(seen).size,14);});
+test('cancelación espera operaciones en vuelo y no inicia otro lote',async()=>{const c=new AbortController();let started=0,finished=0;await assert.rejects(sendParts({size:BLOCK*30,signal:c.signal,workers:()=>12,read:async(_a,n)=>Buffer.alloc(n),send:async()=>{started++;await new Promise(r=>setImmediate(r));c.abort();finished++;return true;}}));assert.equal(started,12);assert.equal(finished,12);});
+test('rechazo de un bloque no publica éxito ni sigue al siguiente lote',async()=>{let started=0;await assert.rejects(sendParts({size:BLOCK*20,workers:()=>12,read:async(_a,n)=>Buffer.alloc(n),send:async i=>{started++;return i!==0;}}));assert.equal(started,12);});
