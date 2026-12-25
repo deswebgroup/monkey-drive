@@ -10,3 +10,6 @@ Limitaciones: inicio al login (no servicio antes del login), montaje y reconexi�
 
 ## Compilación automática en GitHub
 Los cambios de código, pruebas, dependencias y workflow en main disparan el proceso Windows. También se puede ejecutar manualmente. Si las pruebas y la compilación terminan correctamente, se verifica SHA-256 y se crea una pre-release privada con etiqueta única por ejecución e intento. Descargar MonkeyDrive-Setup.exe y SHA256.txt desde https://github.com/deswebgroup/monkey-drive/releases. Consultar errores en https://github.com/deswebgroup/monkey-drive/actions. No se publica como versión estable ni se instala automáticamente en el Lenovo. Los minutos y almacenamiento de Actions están sujetos al plan de GitHub. Si no se dispara desde la integración, iniciar una vez con Run workflow.
+
+## Alpha 3
+El CI prepara Rclone y WinFsp de versiones fijas, verifica hashes y firma MSI, empaqueta ambos en resources/vendor. El instalador ejecuta el MSI si no detecta WinFsp. Puede requerir elevación y reinicio. Para compilar localmente ejecutar build/vendor.ps1 antes de dist:win. Conserva appId y directorio de datos. No eliminar originales: subida VFS asíncrona; recuperación automática y copia remota de índice pendientes. Validar montaje y escritura con archivos sintéticos.

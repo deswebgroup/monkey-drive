@@ -45,10 +45,11 @@ app.on('second-instance',()=>win?.show());
 app.whenReady().then(async()=>{
  if(process.platform!=='win32'){app.quit();return;}
  root=path.join(app.getPath('userData'),'local');config={...defaults};try{config={...defaults,...JSON.parse(await fs.readFile(path.join(root,'config.json'),'utf8'))};letter(config.drive);}catch(e){if(e.code!=='ENOENT'){dialog.showErrorBox('Monkey Drive','Configuración inválida. No se inició el motor.');app.quit();return;}}
+ config.rclone=path.join(app.isPackaged?process.resourcesPath:app.getAppPath(),'vendor','rclone.exe');try{await fs.access(config.rclone);}catch{config.rclone='';}
  register('state',()=>status());register('login',(mode,input)=>{if(!['qr','phone','resume'].includes(mode))throw Error('Modo inválido');return login(mode,input).then(async()=>{if(config.rclone&&!child){try{await doMount();}catch{}}return status();});});
  register('answer',v=>{if(typeof v!=='string'||v.length>256||!prompt)throw Error('Respuesta inválida');prompt.resolve(v);});
  register('settings',async v=>locked(async()=>{if(child)throw Error('Desmonta primero');config.drive=letter(v.drive);config.startup=v.startup===true;app.setLoginItemSettings({openAtLogin:config.startup});await save();return status();}));
- register('rclone',()=>locked(async()=>{if(child)throw Error('Desmonta primero');const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Rclone',extensions:['exe']}]});if(!r.canceled){if(path.basename(r.filePaths[0]).toLowerCase()!=='rclone.exe')throw Error('Selecciona rclone.exe');config.rclone=r.filePaths[0];await save();}return status();}));
+
  register('mount',doMount);register('unmount',()=>locked(async()=>{if(child){const c=child;await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('No se desmontó')),5000);c.once('exit',()=>{clearTimeout(timer);resolve();});c.kill();});}return status();}));
  register('openDrive',async()=>{if(!child)throw Error('Unidad no montada');const result=await require('electron').shell.openPath(config.drive+':\\');if(result)throw Error('No se pudo abrir');return status();});
  Menu.setApplicationMenu(null);createWindow();const icon=nativeImage.createFromDataURL('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR1sAAAAASUVORK5CYII=');tray=new Tray(icon.resize({width:16,height:16}));tray.setToolTip('Monkey Drive');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir Monkey Drive',click:()=>win.show()},{label:'Salir',click:()=>app.quit()}]));tray.on('double-click',()=>win.show());
