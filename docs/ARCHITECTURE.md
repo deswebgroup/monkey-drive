@@ -1,0 +1,18 @@
+# Arquitectura propuesta — Monkey Drive
+Estado: diseño inicial, no validado en Windows.
+## Alcance
+Aplicación local Windows x64 en Lenovo. Dos raíces: Movies y Series. Plex lee la unidad M: configurable. Ningún tráfico multimedia pasa por la VPS. No integrar ventas ni cuentas de Monkey TV.
+## Diseño
+UI de escritorio en español y proceso de montaje independiente de la ventana. Candidatos: Electron, Node.js, GramJS, WebDAV local, rclone y WinFsp; validar versiones, licencias y compatibilidad antes de fijar dependencias. Alternativa: adaptador WinFsp directo si WebDAV no cumple latencia.
+Telegram mediante MTProto con API propia, autenticación QR/2FA, sesión protegida por DPAPI. Canales privados exclusivos del proyecto, sin importar conversaciones ajenas. Respetar FloodWait y términos de servicio.
+Índice local SQLite con identificadores estables, rutas normalizadas, tamaño, hash SHA-256, segmentos ordenados y referencias remotas. Publicar archivos solo al terminar la subida y verificación; exportación de índice versionada y respaldo independiente. Un escritor inicial. No prometer almacenamiento ilimitado.
+Lectura de rangos de bytes, caché acotada en disco configurable, deduplicación de lecturas concurrentes, límites de concurrencia, cancelación y reintentos con espera. No devolver archivos vacíos ante fallos remotos. WebDAV solo loopback con autenticación aleatoria, sin escritura desde Plex. Importación por cola separada, nunca borrar origen automáticamente.
+Montaje con letra libre, comprobar visibilidad bajo la identidad real de Plex. Inicio automático al arrancar Windows: evaluar servicio o tarea programada con cuenta dedicada; inicio al login por sí solo no satisface arranque desatendido. Recuperación con espera progresiva y cierre limpio. No ejecutar con privilegios administrativos salvo instalación del controlador.
+Instalador EXE x64 con dependencias verificadas y licencias incluidas; firma de código pendiente.
+## Referencias
+https://github.com/XerifeTech-code/xerife-teledisco (conceptos descritos en README; licencia personalizada, no copiar código ni recursos)
+https://core.telegram.org/api/terms
+https://rclone.org/commands/rclone_mount/
+https://winfsp.dev/
+## Criterios de salida
+Montaje visible para Plex, reproducción 1080p y seek correctos, reinicio sin intervención, recuperación de red, pruebas 1/5/10/20 streams, medición de caché y latencia, restauración de índice. Solo medios autorizados con respaldo. No conectar bibliotecas productivas durante el prototipo.
