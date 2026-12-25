@@ -43,7 +43,7 @@ async function login(mode,input={}){return locked(async()=>{
  }catch(e){storage=null;await client.disconnect().catch(()=>{});client=null;throw e;}finally{send('qr','');}
  });}
 async function doMount(){return locked(async()=>{if(!storage||!config.rclone||child)throw Error('Configuración incompleta');dav=await startDav(storage);try{child=await mount({drive:config.drive,rclone:config.rclone,dav,cache:path.join(root,'cache')});child.once('exit',()=>{child=null;if(dav)dav.server.close();dav=null;notify();});void storage.queue.recover().catch(()=>{});return status();}catch(e){dav.server.close();dav=null;throw e;}});}
-function createWindow(){win=new BrowserWindow({width:900,height:760,minWidth:650,minHeight:620,backgroundColor:'#101216',icon:path.join(__dirname,'monkey.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile(path.join(__dirname,'index.html'));win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.on('close',e=>{if(!quitting){e.preventDefault();win.hide();}});}
+function createWindow(){win=new BrowserWindow({width:1440,height:900,minWidth:650,minHeight:620,backgroundColor:'#101216',icon:path.join(__dirname,'monkey.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true}});win.loadFile(path.join(__dirname,'index.html'));win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault());win.on('close',e=>{if(!quitting){e.preventDefault();win.hide();}});}
 if(!app.requestSingleInstanceLock()){app.quit();}else{
 app.on('second-instance',()=>win?.show());
 app.whenReady().then(async()=>{
@@ -57,10 +57,10 @@ app.whenReady().then(async()=>{
  register('answer',v=>{if(typeof v!=='string'||v.length>256||!prompt)throw Error('Respuesta inválida');prompt.resolve(v);});
  register('settings',async v=>locked(async()=>{if(child)throw Error('Desmonta primero');config.drive=letter(v.drive);config.startup=v.startup===true;app.setLoginItemSettings({openAtLogin:config.startup});await save();return status();}));
 
- register('mount',doMount);register('unmount',()=>locked(async()=>{if(storage?.busy||storage?.queue?.running)throw Error('Transferencia activa');if(child){const c=child;await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('No se desmontó')),5000);c.once('exit',()=>{clearTimeout(timer);resolve();});c.kill();});}return status();}));
+ register('mount',doMount);register('unmount',()=>locked(async()=>{if(storage?.busy||storage?.downloads||storage?.queue?.running)throw Error('Transferencia activa');if(child){const c=child;await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('No se desmontó')),5000);c.once('exit',()=>{clearTimeout(timer);resolve();});c.kill();});}return status();}));
  register('openDrive',async()=>{if(!child)throw Error('Unidad no montada');const result=await require('electron').shell.openPath(config.drive+':\\');if(result)throw Error('No se pudo abrir');return status();});
  Menu.setApplicationMenu(null);createWindow();const icon=nativeImage.createFromPath(path.join(__dirname,'monkey.png'));tray=new Tray(icon.resize({width:16,height:16}));tray.setToolTip('Monkey Drive');tray.setContextMenu(Menu.buildFromTemplate([{label:'Abrir Monkey Drive',click:()=>win.show()},{label:'Salir',click:()=>app.quit()}]));tray.on('double-click',()=>win.show());
  app.setLoginItemSettings({openAtLogin:config.startup});try{await login('resume');if(config.rclone)await doMount();}catch{}notify();
  }).catch(()=>{dialog.showErrorBox('Monkey Drive','No se pudo iniciar la aplicación.');app.quit();});
- app.on('before-quit',event=>{if(storage?.busy||storage?.queue?.running){event.preventDefault();win?.show();return;}quitting=true;if(child)child.kill();if(dav)dav.server.close();if(client)client.disconnect().catch(()=>{});});
+ app.on('before-quit',event=>{if(storage?.busy||storage?.downloads||storage?.queue?.running){event.preventDefault();win?.show();return;}quitting=true;if(child)child.kill();if(dav)dav.server.close();if(client)client.disconnect().catch(()=>{});});
 }

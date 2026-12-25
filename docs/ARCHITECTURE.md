@@ -28,3 +28,5 @@ La revisión adaptativa reemplaza el valor fijo de 128 MiB para segmentos nuevos
 Alpha 5 inicial: caché por bloques LRU y coalescencia, read-ahead VFS, reserva de disco y prioridad por documento. El límite VFS es blando; la reserva no garantiza espacio frente a procesos externos. Diagnóstico local y acceso a Releases, no actualización automática. Pendientes backup remoto, recuperación, deduplicación y scheduling.
 
 Alpha 6: descarga bajo demanda desde API pública, selección numérica de versiones alpha y verificación SHA256; instalación manual confirmada con unidad desmontada. Requiere distribución pública y firma de código pendiente.
+
+Alpha 7: shell de escritorio con ocho vistas, navegación local, métricas mediante IPC existente y actividad observada durante la sesión. No cambia el índice, autenticación ni protocolo de almacenamiento. Mantiene actualizador público Alpha 6.
