@@ -84,3 +84,5 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [ ] MultiDrive real con migración reversible de perfiles, presupuesto API compartido, canales aislados y pruebas de varios montajes; no habilitado todavía.
 - [ ] Android: TDLib, compatibilidad de índice, SAF, lectura de rangos, CI y APK sin firma; diseño en ANDROID.md. No APK generado.
 - [ ] CI de rama y validación Windows/Android antes de promover 1.1.1.
+
+- [x] Primera implementación de importador nativo de medios por carpeta/archivos; pendiente probar Windows, lote grande y cancelación/avance durante preparación.

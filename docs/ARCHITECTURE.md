@@ -107,3 +107,5 @@ La aplicación 1.1.0 usa un único contexto storage/dav/child y perfil account-I
 
 
 1.1.1 (rama desarrollo): SyncInventory conserva metadatos de mensajes en memoria, obtiene minId para deltas, fuerza revisión completa cada 5 min y al montar/manualmente; ediciones/borrados se reflejan en revisión completa, sin eventos en tiempo real todavía. Exportación de índice excluye secretos y constancias no transferibles; checksum detecta corrupción, no autentica. Solo lectura protege WebDAV y Rclone, pausa cola y evita publicación de checkpoint, usa caché independiente. Función channelProfile define aislamiento futuro; no se migra perfil existente. Android se diseña con TDLib/SAF, protocolo de índice compartido; ver ANDROID.md.
+
+Importador de desarrollo: selección nativa, plan de rutas, verificación de colisiones y reserva, copia exclusiva y fsync antes de manifiesto. Usa cola existente y no requiere Rclone para recibir bytes; no confirma Telegram ni elimina origen. Preparación separada y exclusiva frente a mutaciones WebDAV, no cambia presupuesto global.

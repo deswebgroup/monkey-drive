@@ -2,7 +2,7 @@ name: Compilar Monkey Drive Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, 'develop/1.1.1']
     paths:
       - 'src/**'
       - 'test/**'
@@ -37,8 +37,8 @@ jobs:
         run: npm test
       - name: Compilar instalador x64
         env:
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_API_ID: ${{ github.ref == 'refs/heads/main' && secrets.TELEGRAM_API_ID || '' }}
+          TELEGRAM_API_HASH: ${{ github.ref == 'refs/heads/main' && secrets.TELEGRAM_API_HASH || '' }}
         run: npm run dist:win -- --publish never
       - name: Verificar archivo y calcular SHA256
         shell: pwsh

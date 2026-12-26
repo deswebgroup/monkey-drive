@@ -23,7 +23,7 @@ async function startDav(storage){
  if(stopping){res.writeHead(503,{'Connection':'close'}).end();return;}
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
- if(storage.readOnly){rejectWrite(403,'READ_ONLY');return;}
+ if(storage.readOnly){rejectWrite(403,'READ_ONLY');return;}if(storage.importing){rejectWrite(503,'IMPORT_PREPARING',5);return;}
  if(storage.queue.paused){rejectWrite(503,'QUEUE_PAUSED',30);return;}
  const put=method==='PUT';const k=p.toLowerCase();const blocked=metadata?'METADATA_BUSY':paths.has(k)?'PATH_BUSY':!put&&method!=='MKCOL'&&(writing||storage.queue.running)?'METADATA_BUSY':put&&writing>=MAX_WRITES?'RECEIVE_CAPACITY':null;if(blocked){rejectWrite(503,blocked,2);return;}writing++;paths.add(k);if(!put&&method!=='MKCOL')metadata=true;
  try{

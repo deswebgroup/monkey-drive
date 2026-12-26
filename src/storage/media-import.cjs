@@ -1,0 +1,54 @@
+'use strict';
+const fs=require('node:fs/promises'),path=require('node:path');
+const {constants}=require('node:fs'),{randomUUID}=require('node:crypto');
+const {valid}=require('./tree.cjs'),{safeName}=require('./catalog.cjs'),{diskSpace,canStage}=require('./policy.cjs');
+const media=/\.(?:mkv|mp4|m4v|mov|avi|webm|mpeg|mpg|ts|m2ts|wmv|flv|3gp|ogv|jpe?g|png|webp)$/i;
+async function planImport(paths,destination,{folder=false,forbidden=()=>false,limit=5000}={}){
+ if(!Array.isArray(paths)||!paths.length||paths.length>limit||typeof destination!=='string'||!valid(destination)||!/^(Movies|Series)(?:\/|$)/.test(destination))throw Error('IMPORT_INVALID');
+ const items=[],seen=new Set();let visited=0;
+ async function visit(file,target){
+  if(++visited>limit*3)throw Error('IMPORT_LIMIT');
+  if(!valid(target)||forbidden(file))throw Error('IMPORT_INVALID');
+  const stat=await fs.lstat(file);if(stat.isSymbolicLink())return;
+  const actual=await fs.realpath(file);if(forbidden(actual))throw Error('IMPORT_INVALID');
+  if(stat.isDirectory()){
+   if(!folder)throw Error('IMPORT_INVALID');
+   for(const e of await fs.readdir(file,{withFileTypes:true})){if(e.isSymbolicLink())continue;if(!safeName(e.name))throw Error('IMPORT_INVALID');await visit(path.join(file,e.name),target+'/'+e.name);}
+  }else if(stat.isFile()&&media.test(file)){
+   if(!Number.isSafeInteger(stat.size)||stat.size<=0||items.length>=limit||seen.has(target.toLowerCase()))throw Error('IMPORT_INVALID');
+   seen.add(target.toLowerCase());items.push({file:actual,target,size:stat.size,mtimeMs:stat.mtimeMs});
+  }
+ }
+ for(const file of paths){if(typeof file!=='string'||!path.isAbsolute(file))throw Error('IMPORT_INVALID');await visit(file,destination+'/'+path.basename(file));}
+ if(!items.length)throw Error('IMPORT_EMPTY');return items;
+}
+function validateTargets(storage,items){
+ const existing=new Map(storage.tree.nodes.map(n=>[n.path.toLowerCase(),n]));
+ const pending=new Set(storage.queue.jobs.map(j=>j.path.toLowerCase()));
+ for(const item of items){const k=item.target.toLowerCase();if(existing.has(k)||pending.has(k))throw Error('IMPORT_CONFLICT');let p='';for(const seg of item.target.split('/').slice(0,-1)){p=p?p+'/'+seg:seg;if(existing.has(p.toLowerCase())&&!existing.get(p.toLowerCase()).dir)throw Error('IMPORT_CONFLICT');if(pending.has(p.toLowerCase()))throw Error('IMPORT_CONFLICT');}}
+}
+async function stageMedia(storage,items,{space=diskSpace,onProgress=()=>{}}={}){
+ validateTargets(storage,items);
+ let staged=0;
+ for(const item of items){
+  try{
+   if(!canStage((await space(storage.spool)).free,item.size))throw Error('STAGING_SPACE');
+   const before=await fs.lstat(item.file);
+   if(!before.isFile()||before.isSymbolicLink()||before.size!==item.size||before.mtimeMs!==item.mtimeMs)throw Error('LOCAL_CHANGED');
+   const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
+   let owned=false;
+   try{
+    await fs.copyFile(item.file,temp,constants.COPYFILE_EXCL);const fd=await fs.open(temp,'r+');try{await fd.sync();}finally{await fd.close();}
+    const after=await fs.lstat(item.file);if(after.size!==item.size||after.mtimeMs!==item.mtimeMs||(await fs.stat(temp)).size!==item.size)throw Error('LOCAL_CHANGED');
+    let p='';for(const seg of item.target.split('/').slice(0,-1)){p=p?p+'/'+seg:seg;if(!storage.tree.get(p))await storage.tree.mkdir(p,r=>storage.publishPath(r));}
+    await storage.queue.add(id,item.target,item.size);owned=true;staged++;onProgress(staged,items.length);
+   }finally{
+    // A manifest may exist if its final persistence was interrupted: never
+    // remove a staged file while a manifest or in-memory job might own it.
+    if(!owned&&!storage.queue.jobs.some(j=>j.id===id)){let manifest=false;try{await fs.access(path.join(storage.spool,id+'.json'));manifest=true;}catch(e){if(e.code!=='ENOENT')manifest=true;}if(!manifest)await fs.rm(temp,{force:true});}
+   }
+  }catch(error){return {staged,total:items.length,error};}
+ }
+ return {staged,total:items.length};
+}
+module.exports={planImport,validateTargets,stageMedia};

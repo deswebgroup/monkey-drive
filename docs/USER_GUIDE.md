@@ -70,3 +70,5 @@ Envía un vídeo al mismo canal privado Monkey Drive desde Telegram, preferiblem
 
 
 1.1.1 (desarrollo): envía pósteres JPG/PNG/WebP como archivo/documento en Telegram. En Mis archivos, Organizar Telegram Direct permite mover varios a una carpeta existente si no hay actividad de escritura o lectura. Exportar índice guarda un JSON nuevo fuera de la unidad; contiene rutas e IDs privados, no multimedia ni sesión. En Unidad virtual guarda Solo lectura con la unidad desmontada; usa caché separada y conserva pendientes de escritura hasta volver al modo normal. Diagnóstico consulta tamaños locales y duplicados por hash conocido, sin borrarlos. Las ediciones y borrados remotos se reconcilian en revisión completa. Funciones aún sin validación real.
+
+Importar archivos/carpeta: entra en Movies o Series, selecciona contenido local y conserva originales. La preparación copia al spool y requiere espacio local; no es confirmación de Telegram. El lote puede quedar parcial y los trabajos preparados continuarán mediante la cola. No cerrar mientras prepara. No se importa audio ni comprimidos. Debe estar montado y sin operaciones al iniciar.

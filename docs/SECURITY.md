@@ -36,3 +36,5 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.1.1 desarrollo: exportación de metadatos sin sesión, no subir respaldo a público. Solo lectura bloquea PUT/MOVE/MKCOL/DELETE y publicación de índice; cola conservada. Pósteres se importan como documentos, no ejecución. Sin migración ni limpieza destructiva. Android requerirá Keystore y autenticación independiente, no credenciales empaquetadas en Git.
+
+Importador: no sigue enlaces simbólicos, rechaza selección en unidad virtual, valida nombres y destinos, no sobrescribe ni corta originales; reserva de disco y persistencia antes de cola. No almacena rutas fuente en manifiestos.
