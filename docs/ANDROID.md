@@ -1,5 +1,5 @@
 # Monkey Drive Android — diseño aprobado para desarrollo
-Estado: especificación técnica, sin APK ni cliente Android compilado todavía.
+Estado: cliente inicial de desarrollo compilado; prueba real pendiente.
 ## Arquitectura
 - Android no usa letras de unidad. Proveedor DocumentsProvider / SAF con raíces identificadas por cuenta y canal, disponibles en el selector de archivos compatible. Acceso sin root. No prometer que cualquier aplicación acepte content://.
 - Cliente nativo Kotlin/Java + TDLib oficial, sesiones propias por dispositivo, Android Keystore y base privada; autenticación por teléfono/código y 2FA, QR opcional desde otro equipo. Nunca importar sesión Windows ni incluir credenciales en Git.
@@ -18,3 +18,6 @@ Java nativo, Android API 26+, SDK objetivo 35, applicationId club.monkey.drive.m
 CI inicial 51957820707 falló en setup-android@v3 por solicitud de paquete obsoleto `tools`, antes de compilar Java. Se usa SDK preinstalado del runner y se solicitan platform 35/build-tools 35.0.0; se habilita desugaring de bibliotecas Java para API 26. Nueva compilación pendiente.
 
 CI 51958018826: SDK y dependencias correctos; javac detectó excepción checked de Client.execute (ExecutionException). Se propaga a la ruta controlada de autenticación; se ajusta presentación de error de sesión y márgenes de sistema. Nueva compilación pendiente.
+
+## APK compilada — 26/12/2026
+CI 51958262132 (commit 02c2ad5c8e3325663888329dc15d49a1002b3c7d) exitoso: Java, unit tests, lintDebug, assembleDebug, assembleRelease, SHA256 y subida del artefacto. Descarga desde https://github.com/deswebgroup/monkey-drive/actions/runs/51958262132, artefacto MonkeyDrive-Android-1.1.1 (ID 17915607658, ZIP 42.7 MB, vence 25/01/2027). Contiene MonkeyDrive-debug.apk firmado con clave debug del runner, MonkeyDrive-release-unsigned.apk y SHA256.txt. Para prueba de continuidad es preferible firmar el release con la clave propia y conservarla; no se puede actualizar debug con release de distinta firma. Usar Android 8.0+ arm64-v8a o emulador x86_64, cuenta/canal de prueba, no cuenta principal hasta auditar dependencia comunitaria. Abrir la app y sincronizar canal antes de consultar proveedor Android. No se ha probado login real, acceso al proveedor ni lectura/reproducción en teléfono. No se incorpora firma ni sesión en Git.

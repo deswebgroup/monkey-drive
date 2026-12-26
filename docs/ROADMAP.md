@@ -93,3 +93,6 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 - [x] MultiDrive fase 1: unidades adicionales de solo lectura, selección/creación de canales privados y aislamiento de perfiles.
 - [ ] Probar montajes simultáneos, prioridad Plex, reinicio, desmontaje y letras ocupadas; después evaluar escritura multicanal y automontaje.
+
+- [x] CI Android 51958262132 exitoso; APK debug y release sin firma disponibles como artefacto de desarrollo.
+- [ ] CI Windows MultiDrive 51958520550 y validación real de ambas plataformas antes de promoción.

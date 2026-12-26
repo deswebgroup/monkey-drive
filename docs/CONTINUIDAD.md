@@ -130,3 +130,5 @@ CI Android 51958018826 alcanzó javac y falló únicamente por excepción checke
 
 
 MultiDrive 1.1.1: primera implementación de unidades adicionales en Windows, solo lectura y montaje manual. Hasta cuatro extras por cuenta, IDs y letras únicas, canales privados existentes o creación confirmada. Cada adicional usa perfil cuenta/canal, índice y caché independientes, WebDAV/Rclone propios; comparte sesión, pools y pausa de Telegram con principal, y actividad de reproducción agregada. T: y cola histórica no migran. Retirar vínculo no borra contenido. Instalador bloqueado si quedan unidades montadas; salida requiere cerrar lecturas. CI y prueba en Windows pendientes. Escritura multicanal, automontaje y recuperación avanzada pendientes; se preserva 1.1.0.
+
+Android CI final 51958262132 exitoso: artefacto MonkeyDrive-Android-1.1.1 ID 17915607658 (debug + release sin firma + SHA256), commit 02c2ad5, descarga en Actions, vence 25/01/2027. Windows nuevo CI MultiDrive 51958520550 en ejecución al registrar esta entrada. Código separado en develop/1.1.1; main producción 1.1.0 intacto. Sin validación de dispositivo ni auditoría de AAR todavía; usar cuenta de prueba.
