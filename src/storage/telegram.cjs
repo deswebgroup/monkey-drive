@@ -15,6 +15,7 @@ const {findRecovery,recoveryError,validParts,total}=require('./recovery.cjs');
 const {setTimeout:wait}=require('node:timers/promises');
 const {segmentRanges,errorCode,segmentError,libraryRange,verifyMultipart}=require('./multipart.cjs');
 const {ReadCooldown}=require('./read-cooldown.cjs');
+const {annotate}=require('./diagnostic-log.cjs');
 const {encodeCheckpoint,latestCheckpoint}=require('./checkpoint.cjs');
 const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
@@ -33,7 +34,7 @@ class TelegramStorage{
  try{this.checkpointState={state:'creando'};const value={cutoff,nodes};const parts=encodeCheckpoint(value);const ids=[];for(const message of parts){const sent=await this.client.sendMessage(this.peer,{message,parseMode:undefined,silent:true});if(!sent?.id)throw Error('Checkpoint no confirmado');ids.push(sent.id);}
  const remote=[];for(let i=0;i<ids.length;i+=100)remote.push(...await this.client.getMessages(this.peer,{ids:ids.slice(i,i+100)}));const verified=latestCheckpoint(remote);if(!verified||verified.cutoff!==cutoff||JSON.stringify(verified.nodes)!==JSON.stringify(nodes))throw Error('Checkpoint no verificado');
  const backup=path.join(path.dirname(this.tree.file),'checkpoint-backup.json'),tmp=backup+'.'+randomBytes(8).toString('hex');try{const f=await fs.open(tmp,'wx');try{await f.writeFile(JSON.stringify(value));await f.sync();}finally{await f.close();}await fs.rename(tmp,backup);}finally{await fs.rm(tmp,{force:true});}this.checkpointState={state:'verificado',at:Date.now(),records:count};
- }catch{this.checkpointState={state:'error'};} // Alpha: never delete original journal automatically before cross-device validation.
+ }catch(e){this.diagnostics?.record(e,{stage:'checkpoint'});this.checkpointState={state:'error'};} // Alpha: never delete original journal automatically before cross-device validation.
  }
  async syncChannel(){
  if(this.syncState.state==='sincronizando'||this.busy||this.queue.running)return false;
@@ -44,13 +45,13 @@ class TelegramStorage{
  if(this.busy||this.queue.running)throw Error('SYNC_BUSY');
  let result;await this.tree.change(async nodes=>{if(nodes!==before||this.busy||this.queue.running)throw Error('SYNC_CONCURRENT');result=authoritative(nodes,messages,this.queue.jobs);await this.compactIndex(result.nodes,messages);return result.nodes;});
  this.inventory={documents:messages.filter(m=>documentOf(m)).length,bytes:messages.reduce((sum,m)=>sum+(Number(documentOf(m)?.size)||0),0),at:Date.now()};this.documents.clear();this.syncState={state:'completado',added:result.added,removed:result.removed,scanned:messages.length,skipped:result.skipped,at:Date.now()};return true;
- }catch{this.syncState={...this.syncState,state:'error'};this.lastError='No se pudo sincronizar el canal; índice local conservado.';return false;}
+ }catch(e){this.diagnostics?.record(e,{stage:'sincronización'});this.syncState={...this.syncState,state:'error'};this.lastError='No se pudo sincronizar el canal; índice local conservado.';return false;}
  }
  async document(p,fresh=false){const cached=this.documents.get(p.id);if(!fresh&&cached&&Date.now()-cached.t<60000)return cached.doc;const [msg]=await deadline(this.client.getMessages(this.peer,{ids:[p.id]}));const doc=checkedDocument(msg,p);this.documents.set(p.id,{t:Date.now(),doc});if(this.documents.size>128)this.documents.delete(this.documents.keys().next().value);return doc;}
  async detectLimit(){this.premium=false;this.limit=segmentLimit(false);try{const me=await this.client.getMe();this.premium=me?.premium===true;let config={};try{const r=await this.client.invoke(new Api.help.GetAppConfig({hash:0}));for(const x of r?.config?.value||[]){if(x.value instanceof Api.JsonNumber)config[x.key]=x.value.value;}}catch{}this.limit=segmentLimit(this.premium,config);}catch{}return this.limit;}
  async uploadFile(filename,group,virtualName,checkpoint={}){
  const name=virtualName||path.basename(filename);if(!safeName(name))throw Error('Nombre inválido');if(this.activeUploads>=3)throw Error('Límite de cargas activas');
- this.activeUploads++;const signal=checkpoint.signal;const transfer=checkpoint.transfer||{};this.transfer=transfer;this.transfers.set(checkpoint.id||filename,transfer);let source,dir;try{signal?.throwIfAborted();
+ this.activeUploads++;const signal=checkpoint.signal;const transfer=checkpoint.transfer||{};this.transfer=transfer;this.transfers.set(checkpoint.id||filename,transfer);let source,dir,phase='preparación local',segment=1;try{signal?.throwIfAborted();
  await this.detectLimit();signal?.throwIfAborted();source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
  const parts=Array.isArray(checkpoint.parts)?checkpoint.parts.slice():[];let confirmed=parts.reduce((a,p)=>a+p.size,0);
  if(parts.some(p=>!Number.isSafeInteger(p.size)||p.size<=0||!Number.isSafeInteger(p.id)||p.id<=0)||confirmed>stat.size)throw Error('Checkpoint inválido');
@@ -58,7 +59,7 @@ class TelegramStorage{
  const started=Date.now();const initial=confirmed;const samples=[{t:started,b:confirmed}];
  const update=(bytes)=>{const now=Date.now();transfer.bytes=bytes;transfer.mbps=Math.max(0,(bytes-initial)*8/Math.max(1000,now-started)/1000);transfer.averageMbps=transfer.mbps;const cutoff=now-5000; samples.push({t:now,b:bytes});while(samples.length>1&&samples[1].t<cutoff)samples.shift();const first=samples[0];transfer.instantMbps=(bytes-first.b)*8/Math.max(1000,now-first.t)/1000;transfer.etaSeconds=transfer.mbps>0?Math.ceil((stat.size-bytes)*8/(transfer.mbps*1e6)):null;transfer.updated=now;};
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-drive-'));const hash=createHash('sha256');
- for(let offset=0;offset<stat.size;){signal?.throwIfAborted();
+ for(let offset=0;offset<stat.size;){phase='preparación local';segment=parts.length+1;signal?.throwIfAborted();
  const existing=offset<confirmed?parts.find((p,i)=>parts.slice(0,i).reduce((a,x)=>a+x.size,0)===offset):null;
  const size=existing?existing.size:nextSize(stat.size-offset,this.limit);
  if(offset+size>stat.size)throw Error('Checkpoint inválido');
@@ -66,7 +67,7 @@ class TelegramStorage{
  else{const whole=offset===0&&size===stat.size;
  const local=whole?filename:path.join(dir,'segment-'+parts.length+'.bin');
  transfer.state='preparando';let target;try{if(!whole){if(!canStage((await diskSpace(dir)).free,size))throw Error('Espacio insuficiente para preparar segmento');target=await fs.open(local,'wx');}await copyRange(source,target,offset,size,hash,signal);}finally{if(target)await target.close();}
- transfer.state='subiendo';
+ phase='subida de bloques';transfer.state='subiendo';
  const remoteName=whole?name:'segment-'+parts.length+'.bin';
  let uploaded;const handle=await fs.open(local,'r');try{
  const fileId=bigInt(randomBytes(8).readBigInt64LE().toString()),large=size>10*1024*1024;
@@ -74,14 +75,14 @@ class TelegramStorage{
  const count=await sendParts({size,signal,read:(at,n)=>readAt(handle,at,n),workers:()=>{const n=Math.max(1,Math.floor(concurrency(this.playbacks,Date.now()-this.lastRead<15000)/this.activeUploads));transfer.workers=n;return n;},send:(index,total,bytes)=>{this.uploadPool.max=concurrency(this.playbacks,Date.now()-this.lastRead<15000);return this.uploadPool.run(async()=>{await this.readCooldown.wait(signal,until=>{transfer.waitUntil=until;transfer.state='esperando Telegram';});return this.guardedRead(()=>this.client.invoke(large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes})));},signal);},onProgress:bytes=>{if(!signal?.aborted){transfer.state='subiendo';update(confirmed+bytes);}},onWait:until=>{transfer.waitUntil=until;transfer.state='esperando Telegram';}});
  uploaded=large?new Api.InputFileBig({id:fileId,parts:count,name:remoteName}):new Api.InputFile({id:fileId,parts:count,name:remoteName,md5Checksum:md5.digest('hex')});
  }finally{await handle.close();}signal?.throwIfAborted();
- await this.readCooldown.wait(signal,until=>{transfer.waitUntil=until;transfer.state='esperando Telegram';});signal?.throwIfAborted();const msg=await this.guardedRead(async()=>{if(checkpoint.beforeCommit)await checkpoint.beforeCommit();signal?.throwIfAborted();return this.client.sendFile(this.peer,{file:uploaded,attributes:[new Api.DocumentAttributeFilename({fileName:remoteName})],forceDocument:true,parseMode:undefined,silent:true,caption:'Monkey Drive / '+group+' / '+name+' / '+parts.length});});
+ phase='confirmación documento';await this.readCooldown.wait(signal,until=>{transfer.waitUntil=until;transfer.state='esperando Telegram';});signal?.throwIfAborted();const msg=await this.guardedRead(async()=>{if(checkpoint.beforeCommit)await checkpoint.beforeCommit();signal?.throwIfAborted();return this.client.sendFile(this.peer,{file:uploaded,attributes:[new Api.DocumentAttributeFilename({fileName:remoteName})],forceDocument:true,parseMode:undefined,silent:true,caption:'Monkey Drive / '+group+' / '+name+' / '+parts.length});});
  if(!msg.id||Number(documentOf(msg)?.size)!==size)throw Error('Subida no confirmada');
- const part={id:msg.id,size};parts.push(part);confirmed+=size;transfer.confirmed=confirmed;transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);signal?.throwIfAborted();if(!whole)await fs.unlink(local);}
+ const part={id:msg.id,size};parts.push(part);confirmed+=size;transfer.confirmed=confirmed;transfer.segments=parts.length;update(confirmed);phase='guardar referencias';if(checkpoint.save)await checkpoint.save(parts);signal?.throwIfAborted();phase='limpieza segmento';if(!whole)await fs.unlink(local);}
  offset+=size;
  }
  const after=await source.stat();if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs)throw Error('Archivo cambió');
  transfer.state='confirmando';return {size:stat.size,sha256:hash.digest('hex'),parts};
- }catch(e){if(transfer)transfer.state=signal?.aborted?'cancelado':'error';this.lastError='Transferencia no completada; revisar conexión y espacio.';throw e;}finally{if(source)await source.close();if(dir)await fs.rm(dir,{recursive:true,force:true});this.activeUploads--;this.transfers.delete(checkpoint.id||filename);}
+ }catch(e){if(transfer)transfer.state=signal?.aborted?'cancelado':'error';this.lastError='Transferencia no completada; consultar diagnóstico.';if(e&&typeof e==='object')e.diagnostic={stage:phase,segment,...(phase==='confirmación documento'?{method:'messages.sendMedia'}:{}),...e.diagnostic};throw e;}finally{if(source)await source.close();if(dir)await fs.rm(dir,{recursive:true,force:true});this.activeUploads--;this.transfers.delete(checkpoint.id||filename);}
  }
  async *read(entry,start,end,signal,{verification=false}={}){
  this.downloads++;if(!verification){this.playbacks++;this.lastRead=Date.now();}try{for(const {part:p,index,lo,hi} of segmentRanges(entry.parts,start,end)){
@@ -91,7 +92,7 @@ class TelegramStorage{
  let b;try{b=await this.guardedRead(()=>remoteBlock({client:this.client,Api,bigInt,document:fresh=>this.document(p,fresh),offset:pos,size:p.size,block:BLOCK}));}catch(e){if(entry.parts.length===1||errorCode(e)==='FLOOD_WAIT')throw e;const chunks=[];try{for await(const chunk of this.libraryRead(p,pos,Math.min(p.size-1,pos+BLOCK-1),signal))chunks.push(chunk);b=Buffer.concat(chunks);}catch(cause){throw segmentError(cause,index,pos,'GramJS');}}this.downSamples.push({t:Date.now(),n:b.length});return b;
  },signal));return verification?await block:await deadline(block,15000);}});
 
- }}catch(e){this.lastError='Lectura remota fallida: '+(e.message==='Tiempo de espera remoto agotado'?'tiempo agotado':/cast/i.test(e.message||'')?'referencia MTProto inválida':/FILE_REFERENCE/i.test(e.errorMessage||e.message||'')?'referencia vencida':/Bloque incompleto/.test(e.message||'')?'bloque incompleto':'documento o bloque no disponible')+' ['+String(e.errorMessage||(/^(MESSAGE_MISSING|DOCUMENT_MISSING|DOCUMENT_SIZE_MISMATCH|DOCUMENT_LOCATION_MISSING|Bloque incompleto)$/.test(e.message)?e.message:e.name)||'Error').replace(/[^A-Za-z0-9_ -]/g,'').slice(0,80)+']';throw e;}finally{this.downloads--;if(!verification)this.playbacks--;}
+ }}catch(e){if(!verification&&!signal?.aborted)this.diagnostics?.record(e,{stage:'lectura remota',total:entry.size});this.lastError='Lectura remota fallida: '+(e.message==='Tiempo de espera remoto agotado'?'tiempo agotado':/cast/i.test(e.message||'')?'referencia MTProto inválida':/FILE_REFERENCE/i.test(e.errorMessage||e.message||'')?'referencia vencida':/Bloque incompleto/.test(e.message||'')?'bloque incompleto':'documento o bloque no disponible')+' ['+String(e.errorMessage||(/^(MESSAGE_MISSING|DOCUMENT_MISSING|DOCUMENT_SIZE_MISMATCH|DOCUMENT_LOCATION_MISSING|Bloque incompleto)$/.test(e.message)?e.message:e.name)||'Error').replace(/[^A-Za-z0-9_ -]/g,'').slice(0,80)+']';throw e;}finally{this.downloads--;if(!verification)this.playbacks--;}
  }
 }
 module.exports={TelegramStorage};

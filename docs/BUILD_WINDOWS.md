@@ -27,3 +27,6 @@ El workflow admite la versión numérica y publica un instalador piloto con veri
 
 
 1.0.1: comprobar arranque desde escritorio con preferencia Inicio automático desactivada y activada, sesión guardada, primera vinculación y letra ocupada. Validar desmontaje manual sin remontaje inmediato. No se modifica el instalador ni el motor de montaje.
+
+
+1.0.6: validar Ver detalle, persistencia tras reinicio, registro global y copia, errores simulados de bloques/espacio/red, sin exposición de credenciales. No modifica empaquetado ni concurrencia.

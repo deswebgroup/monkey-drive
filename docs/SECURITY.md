@@ -18,3 +18,6 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.0.5: se conserva SHA-256 completo antes de confirmar PUT y limpiar temporales. Un envío de documento sin respuesta definitiva queda marcado como incierto; el reintento busca referencias existentes y no vuelve a enviar a ciegas. No se cambia cuenta, canal, sesión ni se borran remotos. Reintentos acotados y pausas de Telegram respetadas.
+
+
+1.0.6: diagnóstico estructurado por lista permitida; no almacena texto libre de excepciones, stack, URL, peticiones, credenciales ni datos de sesión. Rutas virtuales pueden contener nombres privados; el usuario controla la copia del informe. Sin telemetría externa. Registro local limitado a 500 eventos y 20 fallos por trabajo.

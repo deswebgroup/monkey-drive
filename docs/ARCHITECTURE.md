@@ -76,3 +76,6 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.5: transfer-policy.cjs define 3 posiciones de envío y 2 de verificación, hasta 5 trabajos activos. WebDAV conserva confirmación PUT al terminar; no expone pendientes como remotos. La cola persistente permite reintentos automáticos acotados de errores transitorios, conserva marcadores de envío incierto y no reenvía a ciegas. Cooldown compartido para lecturas y bloques de envío; no cambia sesión para eludir límites. La verificación SHA-256 completa mantiene una solicitud por flujo, no reduce por sí sola concurrencia de carga. Plex conserva prioridad. Las pausas y confirmaciones inciertas pueden requerir intervención.
+
+
+1.0.6: diagnostic-log.cjs recoge eventos estructurados de error, escribe registro local rotado por cantidad (500), expone informe mediante IPC restringido. Anotación de etapa y bloque no modifica políticas de reintento. Manifiesto de trabajo conserva últimos 20 eventos; historial conserva detalle. Se ignoran textos libres de excepciones y credenciales.

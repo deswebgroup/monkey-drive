@@ -32,9 +32,9 @@ async function startDav(storage){
  if(storage.queue.blocked(p)){res.writeHead(403).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){res.writeHead(409).end();return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
- let reservation=0;try{const size=Number(req.headers['content-length']);const free=(await diskSpace(storage.spool)).free;if(!canStage(free-reserved,size)){res.writeHead(507).end();return;}reserved+=size;reservation=size;let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
+ let reservation=0;try{const size=Number(req.headers['content-length']);const free=(await diskSpace(storage.spool)).free;if(!canStage(free-reserved,size)){storage.diagnostics?.record(Error('HTTP_507'),{stage:'WebDAV',method:'PUT',path:p,total:size,httpStatus:507});res.writeHead(507).end();return;}reserved+=size;reservation=size;let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
  const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);if(stopping||storage.queue.paused){j.state='pausado';await storage.queue.save(j);res.writeHead(503).end();return;}const done=await storage.queue.run(j);res.writeHead(done?(entry?204:201):403).end();}
- catch{if(!storage.queue.jobs.some(j=>j.id===id))await fs.rm(temp,{force:true}).catch(()=>{});if(!res.destroyed)res.writeHead(502).end();}finally{reserved-=reservation;}return;
+ catch(e){if(!storage.queue.jobs.some(j=>j.id===id)){storage.diagnostics?.record(e,{stage:'WebDAV',method:'PUT',path:p,httpStatus:502});await fs.rm(temp,{force:true}).catch(()=>{});}if(!res.destroyed)res.writeHead(502).end();}finally{reserved-=reservation;}return;
  }finally{writing--;paths.delete(k);if(!put)metadata=false;}
  }
  if(!entry){res.writeHead(404).end();return;}
@@ -49,7 +49,7 @@ async function startDav(storage){
  if(range.partial)headers['Content-Range']='bytes '+range.start+'-'+range.end+'/'+entry.size;
  if(method==='HEAD'||!entry.size){res.writeHead(range.partial?206:200,headers).end();return;}
  active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);res.setTimeout(20000,()=>{controller.abort();res.destroy();});try{for await(const data of storage.read(entry,range.start,range.end,controller.signal)){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}finally{res.off('close',stop);active--;}
- }catch{if(res.headersSent)res.destroy();else res.writeHead(502).end();}
+ }catch(e){storage.diagnostics?.record(e,{stage:'WebDAV',method:req.method,httpStatus:502});if(res.headersSent)res.destroy();else res.writeHead(502).end();}
  });
  server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
