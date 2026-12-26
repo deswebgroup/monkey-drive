@@ -42,3 +42,6 @@ Importador: no sigue enlaces simbólicos, rechaza selección en unidad virtual, 
 Android inicial: app sin backup, tráfico claro deshabilitado, vault AES-GCM con clave Android Keystore, TDLib base cifrada, proveedor protegido por MANAGE_DOCUMENTS y URI grants, solo lectura. APK sin firma en CI de desarrollo. AAR TDLib comunitaria fijada a 0.1.1; requiere auditoría de procedencia, SBOM y verificación binaria antes de producción. No usar cuenta de producción para el primer piloto; no introducir secretos en Git.
 
 MultiDrive fase 1: selección explícita de canal privado por ID; perfiles y cachés aislados; sin sesiones adicionales para evadir cuotas. Solo lectura en adicionales, no borra canal al retirar vínculo. Aislamiento de cuenta/canal y pruebas de montaje real pendientes.
+
+
+1.1.2: apertura adicional valida ID de canal vinculado, montaje y ruta presente en su índice; letra derivada del vínculo local, no de entrada externa. Proyección de árbol sin IDs de documentos ni secretos. No se habilitan escrituras adicionales ni cambios de sesión.

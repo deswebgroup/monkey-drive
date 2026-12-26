@@ -47,3 +47,7 @@ MultiDrive de desarrollo: hasta cuatro canales adicionales de solo lectura, sele
 
 ### Distribución 1.1.1
 El propietario autoriza la promoción a main para publicación controlada de Windows mediante GitHub Releases y el actualizador integrado. CI de desarrollo exitoso; CI de publicación y validación real pendientes. Se conserva 1.1.0 como respaldo. Android sigue como artefacto de desarrollo separado, sin auditoría binaria completada.
+
+
+## Windows 1.1.2
+MultiDrive integrado en Inicio y Mis archivos. Selector de unidades, navegación por biblioteca, apertura y sincronización por canal, controles de montaje independientes. La unidad principal conserva escritura y las adicionales solo lectura. Android permanece en 1.1.1. CI y validación visual pendientes.

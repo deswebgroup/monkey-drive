@@ -99,3 +99,9 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 - [x] CI Windows 1.1.1 de desarrollo 51958520550 exitoso. Propietario autoriza publicación mediante actualizador integrado.
 - [ ] Confirmar CI de main, release y detección por actualizador; validación en Windows y Android real pendiente.
+
+
+## Windows 1.1.2
+- [x] Confirmación de campo: M: creada y montada junto a T: en 1.1.1.
+- [x] Inicio multiunidad, selector y navegación por canal en Mis archivos, montaje y apertura por unidad.
+- [ ] CI y prueba visual/funcional con una, dos y varias unidades, cambios de selección, sincronización y desmontaje. Mantener escritura principal y adicionales solo lectura.

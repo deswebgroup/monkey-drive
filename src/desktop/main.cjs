@@ -117,7 +117,8 @@ app.whenReady().then(async()=>{
  register('extraSync',id=>locked(async()=>{extraIdle();await multi.sync(id);return status();}));
  register('extraUnmount',id=>locked(async()=>{if(!multi)throw Error('MULTI_CONFIG');await multi.stop(id);return status();}));
  register('extraRemove',id=>locked(async()=>{extraIdle();await multi.remove(id);return status();}));
- register('extraOpen',async id=>{const unit=multi?.snapshot().find(x=>x.id===id&&x.mounted);if(!unit)throw Error('MULTI_CHANNEL');const result=await require('electron').shell.openPath(unit.drive+':\\');if(result)throw Error('No se pudo abrir');return status();});
+ register('extraOpen',async id=>{if(!multi)throw Error('MULTI_CHANNEL');const result=await require('electron').shell.openPath(multi.entryPath(id));if(result)throw Error('No se pudo abrir');return status();});
+ register('extraOpenEntry',async(id,p)=>{if(!multi)throw Error('MULTI_CHANNEL');const result=await require('electron').shell.openPath(multi.entryPath(id,p));if(result)throw Error('No se pudo abrir');return status();});
  register('mount',doMount);register('unmount',()=>locked(async()=>{await stopEngine();return status();}));
  register('createFolder',async(parent,name)=>{if(!child||stopping||storage.readOnly||typeof parent!=='string'||!storage.tree.get(parent)?.dir||!require('../storage/tree.cjs').valid(parent)||!require('../storage/catalog.cjs').safeName(name)||name==='.'||name==='..')throw Error('Ruta inválida');const target=path.win32.join(config.drive+':\\',parent.split('/').join('\\'),name);await fs.mkdir(target);return status();});
  register('openEntry',async p=>{if(!child||typeof p!=='string'||!storage.tree.get(p)||!require('../storage/tree.cjs').valid(p))throw Error('Ruta no disponible');const result=await require('electron').shell.openPath(config.drive+':\\'+p.split('/').join('\\'));if(result)throw Error('No se pudo abrir');return status();});
