@@ -29,3 +29,6 @@ Conserva los originales, los temporales y los documentos de Telegram. Pulsa Rean
 
 
 1.0.3: los documentos segment-N.bin son fragmentos binarios, no vídeos convertidos. No renombrar ni borrar en Telegram. Si la comprobación falla, Reanudar pendientes reintenta las referencias guardadas; se muestra segmento y byte del error. Tras comprobar SHA-256 se publica el índice que permite sincronizar otro equipo. La presencia en T: antes de confirmación puede corresponder a caché local. Comprobar en un segundo equipo y mantener un escritor por canal.
+
+
+1.0.4: si aparece Esperando verificación, deja la aplicación abierta y respeta la cuenta regresiva de Telegram. El archivo no necesita volver a enviarse. La barra muestra bytes verificados, no bytes subidos. Si cierras, la siguiente verificación comienza de nuevo, conservando las referencias remotas. No pulses Reanudar repetidamente ni borres segmentos. Una pausa de Telegram también puede afectar reproducciones que necesiten leer bloques remotos.

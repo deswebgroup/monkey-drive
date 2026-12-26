@@ -70,3 +70,6 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.3: verificación multipart por documento en orden con hash global, lectura alternativa GramJS por rangos sin cargar archivo completo en RAM. Los errores identifican segmento, byte y código; no se intenta eludir FLOOD_WAIT. El índice confirmado conserva nombre original y referencias de partes; no se altera formato remoto ni se publican segmentos huérfanos automáticamente. Lectura de archivo de un solo documento conserva ruta anterior.
+
+
+1.0.4: ReadCooldown registra el plazo máximo solicitado por Telegram, impide iniciar nuevas lecturas MTProto durante la pausa y la verificación espera antes de continuar con el mismo lector y offset. Una solicitud por flujo de verificación para reducir presión; no es un límite de Mbps. Las lecturas de reproducción no esperan dentro del servidor WebDAV: si requieren bloques remotos durante la pausa pueden fallar temporalmente. Los hashes de verificación permanecen en memoria durante la pausa; no sobreviven reinicio. No se evaden cuotas ni se cambia de sesión.
