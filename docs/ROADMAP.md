@@ -113,3 +113,6 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 - [x] Código de compatibilidad Android 1.1.3 (rutas libres, alias, rmdir y documentos generales).
 - [ ] CI Android, prueba de lectura del índice compartido y prueba real antes de usar 1.1.3 en producción.
+
+- [x] CI Windows y Android 1.1.3 de desarrollo exitosos; promoción Windows a main autorizada, simplificación de Inicio.
+- [ ] CI oficial y release Windows 1.1.3, pruebas reales de migración y escritura.
