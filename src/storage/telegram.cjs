@@ -11,13 +11,16 @@ const {documentOf,checkedDocument,missingNodes}=require('./document-check.cjs');
 const {remoteBlock}=require('./remote-block.cjs');
 const {deadline,authoritative}=require('./channel-sync.cjs');
 const {encode,records}=require('./path-journal.cjs');
+const {findRecovery,recoveryError,validParts,total}=require('./recovery.cjs');
+const {setTimeout:wait}=require('node:timers/promises');
 const {encodeCheckpoint,latestCheckpoint}=require('./checkpoint.cjs');
 const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
  constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.activeUploads=0;this.uploadPool=new ReadPool(12);this.transfers=new Map();this.transfer=null;this.inventory=null;this.checkpointState={state:'pendiente'};this.downloads=0;this.downBytes=0;this.downSamples=[];this.readPool=new ReadPool(12);this.premium=false;this.limit=segmentLimit(false);this.blockCache=new BlockCache();this.lastRead=0;this.lastError='';this.syncState={state:'pendiente'};this.documents=new Map();this.operations=[];}
  get busy(){return this.activeUploads>0;}
  async publishPath(record){for(const message of encode(record)){const sent=await this.client.sendMessage(this.peer,{message,parseMode:undefined,silent:true});if(!sent?.id)throw Error('Índice remoto no confirmado');}}
- async verifyFile(entry,signal){const h=createHash('sha256');let bytes=0;for await(const b of this.read(entry,0,entry.size-1,signal)){h.update(b);bytes+=b.length;}if(bytes!==entry.size||h.digest('hex')!==entry.sha256)throw Error('Verificación remota fallida');}
+ async recoverParts(job,signal){const messages=[];for await(const msg of this.client.iterMessages(this.peer,{})){signal?.throwIfAborted();messages.push(msg);}return findRecovery(job,messages);}
+ async verifyFile(entry,signal,onProgress=()=>{}){if(!validParts(entry.parts,entry.size)||total(entry.parts)!==entry.size)throw recoveryError('REMOTE_SIZE_MISMATCH');for(const part of entry.parts){signal?.throwIfAborted();await this.document(part,true);}const h=createHash('sha256');let bytes=0,failures=0;while(bytes<entry.size){signal?.throwIfAborted();try{for await(const b of this.read(entry,bytes,entry.size-1,signal)){if(bytes+b.length>entry.size)throw recoveryError('REMOTE_SIZE_MISMATCH');h.update(b);bytes+=b.length;failures=0;onProgress(bytes);}if(bytes<entry.size)throw recoveryError('REMOTE_SIZE_MISMATCH');}catch(e){signal?.throwIfAborted();if(e.code==='REMOTE_SIZE_MISMATCH'||++failures>=3)throw e;await wait(1000*failures,undefined,{signal});}}if(h.digest('hex')!==entry.sha256)throw recoveryError('REMOTE_HASH_MISMATCH');}
  static async create(client){const result=await client.invoke(new Api.channels.CreateChannel({title:'Monkey Drive',about:'Almacenamiento privado de Monkey Drive',broadcast:true}));const channel=result.chats.find(c=>c instanceof Api.Channel);if(!channel)throw Error('No se pudo crear canal');return channel.id.toString();}
  snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?(transfer.instantMbps??transfer.mbps):0;}const transfers=[...this.transfers.values()].map(t=>({...t,mbps:t.state==='subiendo'&&now-t.updated<5000?(t.instantMbps??t.mbps):0}));return {transfers,inventory:this.inventory,checkpoint:this.checkpointState,cacheBytes:this.blockCache.bytes,cacheHits:this.blockCache.hits,priority:this.downloads>0||now-this.lastRead<15000,lastError:this.lastError,premium:this.premium,segmentLimit:this.limit,transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads,readWorkers:this.readPool.active,readWaiting:this.readPool.waiting.length,sync:this.syncState,operations:this.operations.slice(-12)};}
  async compactIndex(nodes,messages){
@@ -69,7 +72,7 @@ class TelegramStorage{
  }finally{await handle.close();}signal?.throwIfAborted();
  const msg=await this.client.sendFile(this.peer,{file:uploaded,attributes:[new Api.DocumentAttributeFilename({fileName:remoteName})],forceDocument:true,parseMode:undefined,silent:true,caption:'Monkey Drive / '+group+' / '+name+' / '+parts.length});
  if(!msg.id||Number(documentOf(msg)?.size)!==size)throw Error('Subida no confirmada');
- const part={id:msg.id,size};checkedDocument(msg,part);await deadline(remoteBlock({client:this.client,Api,bigInt,document:async fresh=>fresh?this.document(part,true):checkedDocument(msg,part),offset:0,size,block:BLOCK}));parts.push(part);confirmed+=size;transfer.confirmed=confirmed;transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);signal?.throwIfAborted();if(!whole)await fs.unlink(local);}
+ const part={id:msg.id,size};parts.push(part);confirmed+=size;transfer.confirmed=confirmed;transfer.segments=parts.length;update(confirmed);if(checkpoint.save)await checkpoint.save(parts);await deadline(remoteBlock({client:this.client,Api,bigInt,document:async fresh=>fresh?this.document(part,true):checkedDocument(msg,part),offset:0,size,block:BLOCK}));signal?.throwIfAborted();if(!whole)await fs.unlink(local);}
  offset+=size;
  }
  const after=await source.stat();if(after.size!==stat.size||after.mtimeMs!==stat.mtimeMs)throw Error('Archivo cambió');

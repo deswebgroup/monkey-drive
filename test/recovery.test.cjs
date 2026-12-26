@@ -1,0 +1,14 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os'),{randomUUID,createHash}=require('node:crypto');
+const {findRecovery}=require('../src/storage/recovery.cjs');
+const {Queue}=require('../src/storage/queue.cjs');
+const job={path:'Series/Temporada/S01E09.mkv',size:5,parts:[]};
+const doc=(id,n,size,remote='segment-'+n+'.bin')=>({id,message:'Monkey Drive / Series/Temporada / S01E09.mkv / '+n,document:{size,attributes:[{fileName:remote}]}});
+test('recupera documento completo por ruta y tamaño',()=>assert.deepEqual(findRecovery(job,[doc(9,0,5,'S01E09.mkv')]),[{id:9,size:5}]));
+test('recupera dos segmentos en orden',()=>assert.deepEqual(findRecovery(job,[doc(12,1,2),doc(11,0,3)]),[{id:11,size:3},{id:12,size:2}]));
+test('no confunde parcial ni duplicados con archivo completo',()=>{assert.throws(()=>findRecovery(job,[doc(11,0,3)]),/RECOVERY_INCOMPLETE/);assert.throws(()=>findRecovery(job,[doc(11,0,3),doc(12,1,2),doc(13,1,2)]),/RECOVERY_AMBIGUOUS/);});
+test('prefijo ya registrado permite reanudar solo los bytes faltantes',()=>assert.equal(findRecovery({...job,parts:[{id:11,size:3}]},[doc(11,0,3)]),null));
+async function fixture(t,verify){const spool=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-recovery-'));t.after(()=>fs.rm(spool,{recursive:true,force:true}));let published=0,stored=0;const storage={spool,tree:{get:()=>undefined,put:async()=>{stored++;}},uploadFile:async()=>assert.fail('no debe resubir'),recoverParts:async()=>[{id:11,size:3},{id:12,size:2}],publishPath:async()=>{published++;},verifyFile:verify};const q=await new Queue(storage).load(),j=await q.add(randomUUID(),job.path,5);await fs.writeFile(q.file(j),'hello');j.state='error';await q.save(j);return {q,j,storage,counts:()=>[published,stored]};}
+test('confirma trabajo recuperado sin volver a cargar',async t=>{const {q,j,counts}=await fixture(t,async e=>assert.equal(e.sha256,createHash('sha256').update('hello').digest('hex')));assert.equal(await q.run(j),true);assert.deepEqual(counts(),[1,1]);assert.equal(q.jobs.length,0);});
+test('si falla verificación conserva temporal y no publica',async t=>{const {q,j,counts}=await fixture(t,async()=>{throw Error('REMOTE_HASH_MISMATCH');});await assert.rejects(q.run(j),/REMOTE_HASH_MISMATCH/);assert.deepEqual(counts(),[0,0]);assert.equal(await fs.readFile(q.file(j),'utf8'),'hello');assert.equal(q.jobs[0].state,'error');assert.match(q.snapshot()[0].error,/SHA-256/);await q.assertPreserved();});
+test('checkpoint completo omite búsqueda y subida',async t=>{const {q,j,storage}=await fixture(t,async()=>{});j.parts=[{id:11,size:3},{id:12,size:2}];await q.save(j);storage.recoverParts=async()=>assert.fail('no necesita búsqueda');assert.equal(await q.run(j),true);});

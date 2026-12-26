@@ -64,3 +64,6 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.1: startup.cjs separa restauración de sesión, autenticación y montaje. config.startup únicamente controla el inicio con Windows. El montaje mantiene la sincronización previa y los bloqueos existentes; los fallos de montaje no provocan reautenticación. Estados públicos sin credenciales. No hay bucle de remontaje tras desmontaje manual.
+
+
+1.0.2: recuperación de trabajos por checkpoint o candidatos exactos de Telegram, nunca deduce que un conjunto parcial está completo. Confirmación SHA-256 contra temporal local, persistencia previa a publicación, relectura acotada desde el byte confirmado. Actualización con pendientes inactivos solo tras verificar persistencia de manifiestos y temporales. Sin borrado remoto ni cambio de ruta de caché.

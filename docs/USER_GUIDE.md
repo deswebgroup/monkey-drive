@@ -22,3 +22,7 @@ No borres el canal, documentos, mensajes de índice ni temporales. Si el índice
 
 ## Montaje automático (1.0.1)
 Cada vez que se inicia Monkey Drive, recupera la sesión de Telegram, sincroniza y monta la letra configurada. No necesitas pulsar Montar. La preferencia Inicio automático solo determina si Windows abre la aplicación al iniciar sesión. Si desmontas manualmente, permanece desmontada hasta que pulses Montar o reinicies la aplicación. Si la letra está ocupada o falla la conexión, revisa el mensaje en Unidad virtual y corrige el problema. No se monta antes de iniciar sesión en Windows.
+
+
+## Recuperar una carga con error (1.0.2)
+Conserva los originales, los temporales y los documentos de Telegram. Pulsa Reanudar pendientes con la unidad montada. Se buscarán referencias existentes y se comprobará SHA-256; durante la comprobación puede verse descarga sin subida. Si los datos son completos y coinciden, se registra el archivo y desaparece de la cola. Si faltan datos o hay ambigüedad, se conserva el error específico. No liberes rutas canceladas ni borres archivos para forzar una recuperación. Si una versión antigua bloquea el actualizador por trabajos fallidos, cierra Plex, desmonta, sal completamente de Monkey Drive y ejecuta el instalador nuevo desde Releases sin desinstalar ni borrar datos. No fuerces el cierre durante actividad.
