@@ -81,10 +81,10 @@ jobs:
           cd release
           sha256sum -c SHA256.txt
           version=$(tr -d '\r\n' < VERSION.txt)
-          [[ "$version" =~ ^0\.1\.0-alpha\.[1-9][0-9]*$ ]]
+          [[ "$version" =~ ^(0\.1\.0-alpha\.[1-9][0-9]*|[1-9][0-9]*\.[0-9]+\.[0-9]+)$ ]]
           tag="alpha-build-${RUN_ID}-${RUN_ATTEMPT}"
           gh release create "$tag" MonkeyDrive-Setup.exe SHA256.txt \
             --target "$BUILD_SHA" \
             --title "Monkey Drive ${version} | Build ${RUN_ID}.${RUN_ATTEMPT}" \
-            --notes "Compilación experimental Windows x64. Pruebas unitarias y empaquetado completados; integración real con Telegram, WinFsp, Rclone y Plex aún no validada. Instalador sin firma. Incluye Rclone e instala WinFsp desde su fuente oficial; montaje real pendiente de prueba. Commit: $BUILD_SHA." \
+            --notes "Windows x64. Pruebas unitarias y empaquetado completados. Versión de prueba para distribución controlada; reproducción con Plex confirmada por el usuario en Alpha 19, esta compilación requiere validación en Windows. Instalador sin firma. Incluye Rclone e instala WinFsp desde su fuente oficial. Commit: $BUILD_SHA." \
             --prerelease --latest=false

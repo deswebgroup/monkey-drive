@@ -18,3 +18,13 @@ Alpha 4: validar progreso, concurrencia, lecturas parciales, reanudación, acces
 Validar archivos de 1.5 y 4 GB con cuenta estándar y Premium, memoria, integridad y recuperación a nivel documento.
 
 Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; completar backup remoto, deduplicación, reconexión, horarios y actualizador autenticado.
+
+
+## Piloto 1.0.0
+- [x] Reproducción Plex desde T: validada por usuario en Alpha 19.
+- [x] CI Alpha 19: 48 pruebas superadas.
+- [x] Rediseño de escritorio implementado.
+- [ ] CI 1.0.0 y prueba de interfaz en Windows.
+- [ ] Instalación en segundo equipo y recuperación de archivos, movimientos y sesiones.
+- [ ] Prueba de tres cargas simultáneas con reproducción y recuperación tras reinicio.
+- [ ] Firma de instalador, revisión de seguridad y evaluación de distribución amplia.

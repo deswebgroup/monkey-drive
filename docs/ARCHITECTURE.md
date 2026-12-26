@@ -57,3 +57,7 @@ Alpha 17: reconciliación por inventario completo de documentos, periódica y ma
 
 
 Alpha 19: RC autenticado exclusivamente en 127.0.0.1 con puerto y contraseña aleatorios, consulta vfs/queue; unión con la cola interna sin duplicar por ruta. Checkpoint v2 comprimido, SHA-256, corte de ID de mensajes y respaldo local. Conserva diario v1 y documentos; reproduce operaciones posteriores al corte. Registro put para nuevos archivos segmentados. No se eliminan registros v1 en Alpha 19 hasta prueba de restauración y compatibilidad. Un escritor por canal.
+
+
+## 1.0.0 — capa de presentación
+HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, navegación de escritorio, métricas y explorador. Nueva carpeta usa la ruta de la unidad montada y validación de nombre/ruta antes de fs.mkdir, evitando lógica alternativa de almacenamiento. Motor, montaje, Telegram, caché y perfiles permanecen en Alpha 19. Actualizador conserva verificación de SHA-256 y permite versión numérica. La release es piloto, no certificada estable.

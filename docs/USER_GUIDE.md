@@ -1,0 +1,20 @@
+# Monkey Drive 1.0 — Manual de usuario
+Windows x64, versión piloto. Conserva copias independientes.
+
+## Primer inicio
+Instala desde Releases y comprueba SHA-256. El instalador no está firmado. Permite la instalación oficial de WinFsp si hace falta. En Telegram, escanea el QR desde Ajustes > Dispositivos > Vincular dispositivo. Si no hay credenciales preconfiguradas, introduce el API ID y API Hash de tu aplicación Telegram. La verificación en dos pasos puede requerir contraseña. Vincula el canal existente si se detecta. No borres los mensajes técnicos.
+
+## Explorar
+En Mis archivos, abre Movies o Series, navega por las tarjetas, usa las migas de pan o Regresar y Subir nivel. Alterna cuadrícula y lista. La búsqueda abarca la ubicación actual y sus descendientes; el tamaño de las carpetas es acumulado. Nueva carpeta requiere unidad montada y estar dentro de Movies o Series. Se crea mediante Windows y el WebDAV existente. Abrir en Windows permite mover, renombrar o copiar con el Explorador; abrir un archivo utiliza su aplicación predeterminada.
+
+## Transferencias
+Inicio muestra cargas activas y pendientes conocidas. Transferencias conserva historial local. Los archivos aún abiertos por Windows pueden no aparecer. Las cargas canceladas conservan sus temporales; liberar ruta requiere desmontar. No elimines caché ni originales manualmente.
+
+## Plex
+Monta T: o una letra libre, configura una biblioteca de prueba de Plex apuntando a la ruta correspondiente y reproduce contenido autorizado. Cierra Plex antes de desmontar. La reproducción en Alpha 19 fue confirmada por el usuario; cada equipo requiere su propia validación. No hay garantía de disponibilidad o rendimiento.
+
+## Actualizar
+Finaliza cargas y desmonta antes de instalar. El actualizador de Alpha 19 solo reconoce alphas, así que el salto inicial a 1.0.0 requiere descargar manualmente el instalador desde Releases. La versión 1.0 reconoce versiones numéricas posteriores y conserva la verificación de tamaño y SHA-256. No borres el perfil de usuario.
+
+## Recuperación
+No borres el canal, documentos, mensajes de índice ni temporales. Si el índice no coincide, detén escrituras, conserva originales, usa Sincronizar y revisa Diagnóstico. Mantén un único escritor activo por canal. La compactación de Alpha 19 crea checkpoints verificados pero no elimina el diario histórico. La restauración de segmentos heredados sin manifiesto aún no está garantizada.

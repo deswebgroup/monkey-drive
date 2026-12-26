@@ -1,21 +1,34 @@
-# Monkey Drive
+# Monkey Drive 1.0
 
-Aplicación de escritorio propia de DESWEBGROUP para almacenamiento virtual de medios autorizados mediante Telegram, con integración local con Plex en Windows x64.
+Aplicación Windows x64 de DESWEBGROUP para acceder a archivos autorizados almacenados en un canal privado de Telegram mediante una unidad virtual configurable. Diseñada para escritorio, con lectura bajo demanda y compatibilidad de prueba con Plex.
 
-**Estado: Alpha 19 experimental. Explorador visual, cola VFS y checkpoints remotos.**
+**Estado: versión 1.0.0 para piloto público controlado.** El usuario confirmó reproducción rápida en Plex desde la unidad T: en Alpha 19. La versión 1.0 conserva ese motor; su nueva interfaz requiere pruebas reales antes de considerarla estable.
 
-## Objetivo
-Montar una unidad configurable (T: por defecto) con Movies y Series en el Lenovo. Lectura bajo demanda, caché acotada, escritura desde el Explorador, arranque automático desatendido y recuperación ante desconexiones. Contenido hasta 1080p. La VPS y Monkey TV Control permanecen independientes.
+## Instalación
+1. Descarga el instalador Windows desde [Releases](https://github.com/deswebgroup/monkey-drive/releases). Comprueba la versión y SHA-256. El instalador no tiene firma digital.
+2. Instala WinFsp cuando el asistente lo solicite.
+3. Vincula Telegram mediante QR o teléfono. Si el instalador no tiene credenciales de aplicación preconfiguradas, introduce tus propias credenciales API.
+4. Si existe un único canal Monkey Drive de tu cuenta, confirma su vinculación; de lo contrario sigue las instrucciones.
+5. Espera la sincronización, monta una letra libre y abre Mis archivos o la unidad de Windows.
+
+## Uso
+- Inicio: estado de Telegram, unidad y transferencias.
+- Mis archivos: navegación por carpetas, búsqueda, vista lista/cuadrícula, tamaños acumulados y nueva carpeta mediante la unidad montada.
+- Transferencias: actividad, cola detectada e historial local.
+- Unidad virtual: letra, montaje y desmontaje.
+- Telegram: vinculación y sincronización.
+- Actualizaciones, diagnóstico y ajustes: mantenimiento y preferencias.
+
+## Seguridad y límites
+No cortes ni elimines la única copia de tus archivos; una escritura local no implica confirmación remota. Conserva los mensajes del índice y un respaldo independiente. Usa un escritor por canal. Telegram no garantiza una cuota ilimitada ni disponibilidad comercial. No se comparte la sesión entre equipos; cada equipo se autentica. La VPS de Monkey TV es independiente. Consulta los términos de Telegram y usa únicamente contenido autorizado.
 
 ## Documentación
+- [Manual de usuario](docs/USER_GUIDE.md)
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [Roadmap](docs/ROADMAP.md)
 - [Seguridad](docs/SECURITY.md)
 - [Compilación Windows](docs/BUILD_WINDOWS.md)
 - [Continuidad](docs/CONTINUIDAD.md)
 
-## Referencia y propiedad
-Xerife TeleDisco se utiliza únicamente como referencia conceptual. No se incorpora su código, identidad ni credenciales. Dependencias pendientes de validación de versiones y licencias. Telegram no garantiza capacidad ni rendimiento comercial; respetar sus términos y mantener respaldos independientes. No mover originales durante pruebas.
-
-## Próximo hito
-Compilar y probar localmente en Windows. Ver [instrucciones](docs/BUILD_WINDOWS.md) y [continuidad](docs/CONTINUIDAD.md). No conectar bibliotecas productivas.
+## Referencias
+Xerife TeleDisco como referencia conceptual; Google Drive, OneDrive y el Explorador de Windows como referencias de navegación y organización. Identidad Monkey Panel: Storm Gray, Matte Black y Monkey Orange. Sin copiar código, logotipos o credenciales de terceros.

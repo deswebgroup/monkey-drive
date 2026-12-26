@@ -8,3 +8,7 @@ Alpha 18: no borrar manualmente caché ni staging. La confirmación de un trabaj
 
 
 Alpha 19: no guardar API ID/hash en Git. Configuración opcional en build mediante TELEGRAM_API_ID / TELEGRAM_API_HASH, o archivo privado local telegram-app.json; cada sesión sigue protegida por DPAPI. El API hash incluido en un instalador puede extraerse: no distribuir un build con credenciales privadas como artefacto público sin aceptar ese riesgo. Sin valores configurados, continúa disponible la entrada manual. RC usa credenciales efímeras y loopback; no exponerlo a la red. Checkpoint sin borrado de registros históricos en esta alpha.
+
+
+## 1.0.0
+Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nueva acción de carpeta valida nombre y padre y escribe únicamente mediante la unidad montada; no cambia almacenamiento. No se incluye API Hash en código. Distribución piloto sin firma; conservar respaldos y no operar con escritores simultáneos. No se garantiza uso productivo sin validación adicional.
