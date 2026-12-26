@@ -18,3 +18,7 @@ Finaliza cargas y desmonta antes de instalar. El actualizador de Alpha 19 solo r
 
 ## Recuperación
 No borres el canal, documentos, mensajes de índice ni temporales. Si el índice no coincide, detén escrituras, conserva originales, usa Sincronizar y revisa Diagnóstico. Mantén un único escritor activo por canal. La compactación de Alpha 19 crea checkpoints verificados pero no elimina el diario histórico. La restauración de segmentos heredados sin manifiesto aún no está garantizada.
+
+
+## Montaje automático (1.0.1)
+Cada vez que se inicia Monkey Drive, recupera la sesión de Telegram, sincroniza y monta la letra configurada. No necesitas pulsar Montar. La preferencia Inicio automático solo determina si Windows abre la aplicación al iniciar sesión. Si desmontas manualmente, permanece desmontada hasta que pulses Montar o reinicies la aplicación. Si la letra está ocupada o falla la conexión, revisa el mensaje en Unidad virtual y corrige el problema. No se monta antes de iniciar sesión en Windows.

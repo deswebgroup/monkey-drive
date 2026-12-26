@@ -24,3 +24,6 @@ El build acepta TELEGRAM_API_ID y TELEGRAM_API_HASH mediante secretos de Actions
 
 ## 1.0.0
 El workflow admite la versión numérica y publica un instalador piloto con verificación SHA-256. Alpha 19 no detecta esta versión por su filtro antiguo: instalar manualmente desde Releases, tras desmontar y finalizar las cargas. El nuevo actualizador admite alphas anteriores y versiones numéricas posteriores. No borrar datos de aplicación. CI no reemplaza la prueba real de Windows. El QR automático requiere configuración previa de credenciales, sin valores reales en el repositorio.
+
+
+1.0.1: comprobar arranque desde escritorio con preferencia Inicio automático desactivada y activada, sesión guardada, primera vinculación y letra ocupada. Validar desmontaje manual sin remontaje inmediato. No se modifica el instalador ni el motor de montaje.

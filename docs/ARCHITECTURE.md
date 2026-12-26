@@ -61,3 +61,6 @@ Alpha 19: RC autenticado exclusivamente en 127.0.0.1 con puerto y contraseña al
 
 ## 1.0.0 — capa de presentación
 HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, navegación de escritorio, métricas y explorador. Nueva carpeta usa la ruta de la unidad montada y validación de nombre/ruta antes de fs.mkdir, evitando lógica alternativa de almacenamiento. Motor, montaje, Telegram, caché y perfiles permanecen en Alpha 19. Actualizador conserva verificación de SHA-256 y permite versión numérica. La release es piloto, no certificada estable.
+
+
+1.0.1: startup.cjs separa restauración de sesión, autenticación y montaje. config.startup únicamente controla el inicio con Windows. El montaje mantiene la sincronización previa y los bloqueos existentes; los fallos de montaje no provocan reautenticación. Estados públicos sin credenciales. No hay bucle de remontaje tras desmontaje manual.

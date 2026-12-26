@@ -44,3 +44,7 @@ Base Alpha 18 83045762; usuario validó renombrado, movimiento y reproducción. 
 
 ## 1.0.0 — rediseño de escritorio
 Base Alpha 19 commit 6b084b9f, CI 48/48 y usuario confirma reproducción rápida en Plex desde T:. Se conserva src/storage y src/mount sin cambios. Nueva jerarquía visual, navegación, tarjetas de unidad, explorador sin árbol lateral, iconos grandes, acciones y formularios, QR, transferencias, diagnóstico, ajustes y accesibilidad. Nueva carpeta invoca fs.mkdir en la unidad montada; usa WebDAV existente. No se modifica sesión ni perfil. Versión 1.0.0 se distribuye como piloto en prerelease; no se afirma estabilidad. Actualizador admite versiones numéricas, Alpha 19 requiere instalación manual inicial. Credenciales siguen opcionales; no se incluyeron valores reales. Pendientes: CI 1.0 y validación visual/funcional Windows, prueba en otro PC, firma, auditoría y restauración de segmentos antiguos.
+
+
+## 1.0.1 — montaje automático
+Usuario confirma que 1.0.0 no monta la unidad al abrir con inicio Windows desactivado. Causa comprobada en código: condición config.startup en el arranque. Se separa inicio Windows del montaje; tras recuperar sesión o autenticación interactiva, sincroniza y monta la letra configurada. Estado visible de conexión, sincronización, montaje y error. No se remonta automáticamente tras desmontaje manual dentro de la misma sesión; el siguiente arranque vuelve a intentar. No cambia almacenamiento, caché, Telegram ni Plex. CI y prueba real pendientes.
