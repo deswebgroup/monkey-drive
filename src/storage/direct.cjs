@@ -1,7 +1,7 @@
 'use strict';
 const {documentOf}=require('./document-check.cjs');
 const {safeName}=require('./catalog.cjs');
-const ROOT='Telegram Direct';
+const {APP_ROOT:ROOT,normalizeApp}=require('./tree.cjs');
 const mediaExtensions=/\.(?:mkv|mp4|m4v|mov|avi|webm|mpeg|mpg|ts|m2ts|wmv|flv|3gp|ogv)$/i;
 const posterExtensions=/\.(?:jpe?g|png|webp)$/i;
 const posterMimes={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'};
@@ -11,13 +11,13 @@ function directCandidate(msg){
  if(/^\s*Monkey Drive(?:\s|$)/i.test(msg.message||'')||/^segment-\d+\.bin$/i.test(name||''))return null;
  const mime=String(doc.mimeType||'').toLowerCase();
  const poster=Object.hasOwn(posterMimes,mime)||(mime==='application/octet-stream'&&posterExtensions.test(name||''));
- if(!poster&&!mime.startsWith('video/')&&!mediaExtensions.test(name||''))return null;
+ 
  const ext=poster?(posterMimes[mime]||name.match(posterExtensions)[0]):({'video/webm':'.webm','video/x-matroska':'.mkv','video/quicktime':'.mov','video/x-msvideo':'.avi','video/mpeg':'.mpeg','video/mp4':'.mp4'})[mime]|| (mediaExtensions.test(name||'')?name.match(mediaExtensions)[0]:'.bin');
- const filename=safeName(name)&&name!=='.'&&name!=='..'&&(poster?posterExtensions.test(name):mediaExtensions.test(name))?name:'Telegram-'+msg.id+ext;
+ const filename=safeName(name)&&name!=='.'&&name!=='..'?name:'Telegram-'+msg.id+ext;
  return {path:ROOT+'/'+filename,dir:false,size,parts:[{id:msg.id,size}],source:'telegram-direct',recovered:true};
 }
 function importDirect(nodes,messages,jobs=[]){
- const next=nodes.slice(),paths=new Set(next.map(n=>n.path.toLowerCase())),ids=new Set([...next,...jobs].flatMap(n=>(n.parts||[]).map(p=>p.id))),blocked=new Set(jobs.map(j=>j.path.toLowerCase()));
+ const next=normalizeApp(nodes),paths=new Set(next.map(n=>n.path.toLowerCase())),ids=new Set([...next,...jobs].flatMap(n=>(n.parts||[]).map(p=>p.id))),blocked=new Set(jobs.map(j=>j.path.toLowerCase()));
  const root=next.find(n=>n.path.toLowerCase()===ROOT.toLowerCase());
  if(root&&!root.dir)throw Error('Raíz Telegram Direct ocupada');
  if(!root){next.push({path:ROOT,dir:true});paths.add(ROOT.toLowerCase());}
@@ -26,7 +26,7 @@ function importDirect(nodes,messages,jobs=[]){
   const n=directCandidate(msg);if(!n||ids.has(msg.id))continue;
   if(paths.has(n.path.toLowerCase())||blocked.has(n.path.toLowerCase())){
    const name=n.path.split('/').at(-1),dot=name.lastIndexOf('.'),stem=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
-   let i=0;do{const suffix=' ('+msg.id+(i?'-'+i:'')+')';n.path=ROOT+'/'+stem.slice(0,Math.max(1,180-suffix.length-ext.length))+suffix+ext;i++;}while(paths.has(n.path.toLowerCase())||blocked.has(n.path.toLowerCase()));
+   let i=0;do{const suffix=' ('+msg.id+(i?'-'+i:'')+')';n.path=ROOT+'/'+stem.slice(0,Math.max(1,180-suffix.length-Math.min(ext.length,32)))+suffix+ext.slice(0,32);i++;}while(paths.has(n.path.toLowerCase())||blocked.has(n.path.toLowerCase()));
   }
   paths.add(n.path.toLowerCase());ids.add(msg.id);next.push(n);added++;
  }

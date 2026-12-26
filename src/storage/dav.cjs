@@ -6,10 +6,10 @@ const {diskSpace,canStage}=require('./policy.cjs');
 const {MAX_WRITES}=require('./transfer-policy.cjs');
 const {floodSeconds}=require('./read-cooldown.cjs');
 const {Transform}=require('node:stream');
-const {parseRange}=require('./ranges.cjs'),{valid,protectedRoot}=require('./tree.cjs');
+const {parseRange}=require('./ranges.cjs'),{valid,protectedRoot,canonicalPath}=require('./tree.cjs');
 const {fingerprint}=require('./queue.cjs');
 const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
-function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return p.join('/');}
+function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return canonicalPath(p.join('/'));}
 const href=(p,dir)=>'/'+p.split('/').map(encodeURIComponent).join('/')+(dir&&p?'/':'');
 async function startDav(storage){
  const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=0,metadata=false,stopping=false,reserved=0;const paths=new Set();const sockets=new Set();const writeResults=new Map();let receiving=0,prepared=0;
@@ -48,7 +48,7 @@ async function startDav(storage){
  }
  if(storage.queue.jobs.some(j=>j.path.toLowerCase()===k||j.path.toLowerCase().startsWith(k+'/'))){rejectWrite(409,'PATH_PENDING');return;}
  if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
- if(method==='DELETE'){if(protectedRoot(p)||/^Telegram Direct\//i.test(p)){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}await tree.remove(p);res.writeHead(204).end();return;}
+ if(method==='DELETE'){if(protectedRoot(p)||/^Telegram App\//i.test(p)&&!entry?.dir){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}if(entry.dir){if(tree.children(p).length){rejectWrite(409,'DIRECTORY_NOT_EMPTY');return;}await tree.removeEmpty(p,storage.publishPath?record=>storage.publishPath(record):undefined);}else await tree.remove(p);res.writeHead(204).end();return;}
  if(method==='MOVE'){if(protectedRoot(p)){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}if(storage.queue.jobs.some(j=>j.path.toLowerCase()===target.toLowerCase()||j.path.toLowerCase().startsWith(target.toLowerCase()+'/'))){res.writeHead(409).end();return;}await tree.move(p,target,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){rejectWrite(409,'PARENT_UNAVAILABLE');return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');

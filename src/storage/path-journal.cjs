@@ -1,6 +1,6 @@
 'use strict';
 const {randomUUID,createHash}=require('node:crypto');
-const {valid,managedPath}=require('./tree.cjs');
+const {valid,managedPath,protectedRoot,canonicalPath,normalizeApp}=require('./tree.cjs');
 const prefix='Monkey Drive index v1 ';
 const key=p=>p.toLowerCase();
 const inside=(p,root)=>key(p)===key(root)||key(p).startsWith(key(root)+'/');
@@ -23,9 +23,9 @@ function records(messages){
   const parts=Array.from({length:v.n},(_,i)=>chunks.get(i));if(parts.some(p=>p===undefined))throw Error('Índice remoto incompleto');
   const payload=parts.join('');if(digest(payload)!==v.hash)throw Error('Índice remoto dañado');
   const r=JSON.parse(Buffer.from(payload,'base64').toString('utf8'));
-  if(!['move','mkdir','put'].includes(r.op)||!valid(r.to)||!managedPath(r.to)||!Array.isArray(r.nodes)||r.nodes.length===0||r.op==='move'&&(!valid(r.from)||!managedPath(r.from)))throw Error('Operación de índice inválida');
+  if(!['move','mkdir','put','rmdir'].includes(r.op)||!valid(r.to)||!managedPath(r.to)||!Array.isArray(r.nodes)||(r.op==='rmdir'?(r.nodes.length!==0||protectedRoot(r.to)):r.nodes.length===0)||r.op==='move'&&(!valid(r.from)||!managedPath(r.from)||protectedRoot(r.from)||protectedRoot(r.to)))throw Error('Operación de índice inválida');
   for(const n of r.nodes){if(!valid(n.path)||!inside(n.path,r.to)||typeof n.dir!=='boolean'||(!n.dir&&(!Number.isSafeInteger(n.size)||n.size<=0||!Array.isArray(n.parts)||!n.parts.length||n.parts.some(p=>!Number.isSafeInteger(p.id)||p.id<=0||!Number.isSafeInteger(p.size)||p.size<=0)||n.parts.reduce((s,p)=>s+p.size,0)!==n.size)))throw Error('Referencia de índice inválida');}
-  out.push({...r,id:msg.id});groups.delete(v.id);
+  out.push({...r,to:canonicalPath(r.to),...(r.from?{from:canonicalPath(r.from)}:{}),nodes:normalizeApp(r.nodes),id:msg.id});groups.delete(v.id);
  }
  return out;
 }
@@ -33,10 +33,10 @@ function replay(nodes,messages,ops,candidate,documentOf){
  const docs=new Map(messages.filter(m=>documentOf(m)).map(m=>[m.id,Number(documentOf(m).size)]));
  const moved=new Set(),latest=new Map(),dirs=new Map();
  for(const r of ops){
-  if(r.op==='move'){for(const [p,n] of dirs)if(inside(n.path,r.from))dirs.delete(p);}
+  if(r.op==='move'||r.op==='rmdir'){const root=r.op==='move'?r.from:r.to;for(const [p,n] of dirs)if(inside(n.path,root))dirs.delete(p);}
   for(const n of r.nodes){if(n.dir){dirs.set(key(n.path),n);continue;}for(const part of n.parts)moved.add(part.id);latest.set(n.parts.map(p=>p.id).join(','),n);}
  }
- const next=nodes.filter(n=>n.dir||!n.parts?.some(p=>moved.has(p.id))).filter(n=>!n.dir||!ops.some(r=>r.op==='move'&&inside(n.path,r.from))||nodes.some(x=>!x.dir&&!x.parts?.some(p=>moved.has(p.id))&&inside(x.path,n.path)));
+ const next=nodes.filter(n=>n.dir||!n.parts?.some(p=>moved.has(p.id))).filter(n=>!n.dir||!ops.some(r=>r.op==='move'&&inside(n.path,r.from)||r.op==='rmdir'&&inside(n.path,r.to))||nodes.some(x=>!x.dir&&!x.parts?.some(p=>moved.has(p.id))&&inside(x.path,n.path)));
  function insert(n){
   let p='';for(const seg of n.path.split('/').slice(0,-1)){p=p?p+'/'+seg:seg;const existing=next.find(x=>key(x.path)===key(p));if(existing&&!existing.dir)throw Error('Conflicto de ruta remota');if(!existing)next.push({path:p,dir:true});}
   const existing=next.find(x=>key(x.path)===key(n.path));

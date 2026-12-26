@@ -1,10 +1,10 @@
 'use strict';
 const fs=require('node:fs/promises'),path=require('node:path');
 const {constants}=require('node:fs'),{randomUUID}=require('node:crypto');
-const {valid}=require('./tree.cjs'),{safeName}=require('./catalog.cjs'),{diskSpace,canStage}=require('./policy.cjs');
+const {valid,protectedRoot}=require('./tree.cjs'),{safeName}=require('./catalog.cjs'),{diskSpace,canStage}=require('./policy.cjs');
 const media=/\.(?:mkv|mp4|m4v|mov|avi|webm|mpeg|mpg|ts|m2ts|wmv|flv|3gp|ogv|jpe?g|png|webp)$/i;
 async function planImport(paths,destination,{folder=false,forbidden=()=>false,limit=5000}={}){
- if(!Array.isArray(paths)||!paths.length||paths.length>limit||typeof destination!=='string'||!valid(destination)||!/^(Movies|Series)(?:\/|$)/.test(destination))throw Error('IMPORT_INVALID');
+ if(!Array.isArray(paths)||!paths.length||paths.length>limit||typeof destination!=='string'||(destination!==''&&!valid(destination))||protectedRoot(destination))throw Error('IMPORT_INVALID');
  const items=[],seen=new Set();let visited=0;
  async function visit(file,target){
   if(++visited>limit*3)throw Error('IMPORT_LIMIT');
@@ -14,12 +14,12 @@ async function planImport(paths,destination,{folder=false,forbidden=()=>false,li
   if(stat.isDirectory()){
    if(!folder)throw Error('IMPORT_INVALID');
    for(const e of await fs.readdir(file,{withFileTypes:true})){if(e.isSymbolicLink())continue;if(!safeName(e.name))throw Error('IMPORT_INVALID');await visit(path.join(file,e.name),target+'/'+e.name);}
-  }else if(stat.isFile()&&media.test(file)){
+  }else if(stat.isFile()){
    if(!Number.isSafeInteger(stat.size)||stat.size<=0||items.length>=limit||seen.has(target.toLowerCase()))throw Error('IMPORT_INVALID');
    seen.add(target.toLowerCase());items.push({file:actual,target,size:stat.size,mtimeMs:stat.mtimeMs});
   }
  }
- for(const file of paths){if(typeof file!=='string'||!path.isAbsolute(file))throw Error('IMPORT_INVALID');await visit(file,destination+'/'+path.basename(file));}
+ for(const file of paths){if(typeof file!=='string'||!path.isAbsolute(file))throw Error('IMPORT_INVALID');await visit(file,destination?destination+'/'+path.basename(file):path.basename(file));}
  if(!items.length)throw Error('IMPORT_EMPTY');return items;
 }
 function validateTargets(storage,items){

@@ -1,5 +1,6 @@
 'use strict';
 const {documentOf}=require('./document-check.cjs');
+const {canonicalPath}=require('./tree.cjs');
 const {transientCode}=require('./transfer-policy.cjs');
 function total(parts){return parts.reduce((n,p)=>n+p.size,0);}
 function validParts(parts,size){return Array.isArray(parts)&&parts.every(p=>Number.isSafeInteger(p.id)&&p.id>0&&Number.isSafeInteger(p.size)&&p.size>0)&&new Set(parts.map(p=>p.id)).size===parts.length&&total(parts)<=size;}
@@ -10,11 +11,11 @@ function findRecovery(job,messages){
  const known=job.parts||[];
  if(!validParts(known,job.size))throw recoveryError('RECOVERY_CHECKPOINT');
  if(known.length&&total(known)===job.size)return known.slice();
- const groups=new Map(),whole=new Map(),name=job.path.split('/').at(-1),path=job.path.toLowerCase();
+ const groups=new Map(),whole=new Map(),name=job.path.split('/').at(-1),path=canonicalPath(job.path).toLowerCase();
  for(const msg of messages){
   const d=documentOf(msg),size=Number(d?.size),remote=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
-  const m=/^Monkey Drive \/ (.+) \/ ([^/]+) \/ (0|[1-9]\d*)$/.exec(msg.message||'');
-  if(!m||((m[1]+'/'+m[2]).toLowerCase()!==path)||!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0||size>job.size)continue;
+  const m=/^Monkey Drive \/ (.*) \/ ([^/]+) \/ (0|[1-9]\d*)$/.exec(msg.message||'');
+  if(!m||(canonicalPath(m[1]?m[1]+'/'+m[2]:m[2]).toLowerCase()!==path)||!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0||size>job.size)continue;
   const ordinal=Number(m[3]);if(!Number.isSafeInteger(ordinal)||ordinal>10000)continue;
   const p={id:msg.id,size};
   if(ordinal===0&&remote===name&&size===job.size){whole.set(p.id,p);continue;}

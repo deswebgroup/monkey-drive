@@ -1,6 +1,6 @@
 'use strict';
 const {documentOf}=require('./document-check.cjs');
-const {valid,managedPath}=require('./tree.cjs');
+const {valid,managedPath,canonicalPath,normalizeApp}=require('./tree.cjs');
 const {importDirect}=require('./direct.cjs');
 const {records,replay}=require('./path-journal.cjs');
 const {latestCheckpoint}=require('./checkpoint.cjs');
@@ -8,9 +8,9 @@ function deadline(p,ms=15000){let timer;return Promise.race([Promise.resolve(p),
 function candidate(msg){
  const d=documentOf(msg),size=Number(d?.size),name=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
  if(!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0||!name)return null;
- const m=/^Monkey Drive \/ (.+) \/ ([^/]+) \/ 0$/.exec(msg.message||'');
+ const m=/^Monkey Drive \/ (.*) \/ ([^/]+) \/ 0$/.exec(msg.message||'');
  if(!m||m[2]!==name||/^segment-\d+\.bin$/i.test(name))return null;
- const path=m[1]+'/'+name;if(!valid(path)||!managedPath(path))return null;
+ const path=canonicalPath(m[1]?m[1]+'/'+name:name);if(!valid(path)||!managedPath(path))return null;
  return {path,dir:false,size,parts:[{id:msg.id,size}],recovered:true};
 }
 function reconcile(nodes,messages,jobs=[]){
@@ -22,7 +22,7 @@ function reconcile(nodes,messages,jobs=[]){
  }return {nodes:next,added,skipped};
 }
 function authoritative(nodes,messages,jobs=[]){
- const checkpoint=latestCheckpoint(messages);const baseline=checkpoint?checkpoint.nodes:nodes;const cutoff=checkpoint?.cutoff||0;
+ const checkpoint=latestCheckpoint(messages);const baseline=normalizeApp(checkpoint?checkpoint.nodes:nodes);const cutoff=checkpoint?.cutoff||0;
  const ids=new Set(messages.filter(m=>documentOf(m)).map(m=>m.id));
  const retained=baseline.filter(n=>n.dir||((n.parts||[]).length>0&&n.parts.every(p=>ids.has(p.id))));
  const journal=records(messages.filter(m=>m.id>cutoff));const state=journal.length?replay(retained,messages,journal,candidate,documentOf):{nodes:retained,messages};
