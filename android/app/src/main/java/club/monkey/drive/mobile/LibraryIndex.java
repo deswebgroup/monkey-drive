@@ -87,7 +87,7 @@ final class LibraryIndex {
             insert(map,new Node(p,false,m.size(),List.of(new Part(m.id(),m.size(),m.fileId())),mime(p,m.mime())));claimed.add(m.id());
         }
         // Incoming videos and poster documents; never internal chunks or text.
-        for(Message m:messages){if(!m.document()||claimed.contains(m.id())||m.text()!=null&&m.text().stripLeading().startsWith("Monkey Drive")||m.name()!=null&&m.name().matches("(?i)segment-\\d+\\.bin"))continue;
+        for(Message m:messages){if(!m.document()||claimed.contains(m.id())||m.text()!=null&&m.text().trim().startsWith("Monkey Drive")||m.name()!=null&&m.name().matches("(?i)segment-\\d+\\.bin"))continue;
             String type=m.mime()==null?"":m.mime(),n=m.name();boolean media=type.startsWith("video/")||Set.of("image/jpeg","image/png","image/webp").contains(type)||type.equals("application/octet-stream")&&n!=null&&MEDIA.matcher(n).find();if(!media)continue;
             String ext=type.equals("image/jpeg")?".jpg":type.equals("image/png")?".png":type.equals("image/webp")?".webp":type.equals("video/webm")?".webm":type.equals("video/x-matroska")?".mkv":".mp4";
             if(!safeName(n)||!MEDIA.matcher(n).find())n="Telegram-"+m.id()+ext;
