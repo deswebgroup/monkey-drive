@@ -79,3 +79,6 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.6: diagnostic-log.cjs recoge eventos estructurados de error, escribe registro local rotado por cantidad (500), expone informe mediante IPC restringido. Anotación de etapa y bloque no modifica políticas de reintento. Manifiesto de trabajo conserva últimos 20 eventos; historial conserva detalle. Se ignoran textos libres de excepciones y credenciales.
+
+
+1.0.7: constancia de SHA-256, tamaño, referencias ordenadas de mensajes e identidad del documento antes/después de lectura completa. Reutilización exige hash local y referencias actuales iguales. Se persiste antes del índice y en nodo confirmado. WebDAV mantiene ACK posterior al commit y expone última respuesta PUT (500 rutas en memoria). La vista no oculta escritura por coincidencia de tamaño. No se modifica ruta de reproducción ni se elimina contenido remoto.

@@ -40,3 +40,7 @@ Copia, no cortes, mientras se valida la versión piloto. La aplicación admite h
 
 ## Registro de fallos (1.0.6)
 En Inicio o Transferencias pulsa Ver detalle junto a un archivo con error. En Diagnóstico > Registro de fallos pulsa Actualizar registro o Copiar informe. El registro persiste entre reinicios y conserva los últimos 500 eventos, sin claves ni sesiones. Incluye rutas virtuales: revisa antes de compartir. Los fallos previos a 1.0.6 no tienen detalle técnico recuperable; el siguiente intento podrá registrar la causa reconocida. UNKNOWN_ERROR significa que el código no se reconoce; comparte etapa y contexto. No borres temporales ni fuerces reenvíos para diagnosticar.
+
+
+## Confirmación de transferencias (1.0.7)
+Inicio distingue envío, verificación, índice, escritura Windows y espera. Confirmación Windows pendiente significa que existe archivo del mismo tamaño en índice, pero no se ha retirado la escritura Rclone. Último PUT HTTP 201/204 aceptado, 409 conflicto, 502 fallo. Constancia permite evitar otra descarga completa si hash y referencias coinciden. Archivos antiguos sin constancia pueden requerir una verificación. Si se necesita actualizar, cierra Plex, desmonta conservando pendientes y sal; no canceles ni liberes rutas. Ver detalle y Diagnóstico siguen disponibles.

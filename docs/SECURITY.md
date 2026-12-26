@@ -21,3 +21,6 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.0.6: diagnóstico estructurado por lista permitida; no almacena texto libre de excepciones, stack, URL, peticiones, credenciales ni datos de sesión. Rutas virtuales pueden contener nombres privados; el usuario controla la copia del informe. Sin telemetría externa. Registro local limitado a 500 eventos y 20 fallos por trabajo.
+
+
+1.0.7: no se acepta nombre/tamaño como prueba de identidad. Reutilizar SHA-256 exige hash local y referencias exactas (incluidos IDs de documentos); si cambian, se verifica otra vez. No se borran documentos ni temporales sin confirmación. Limpieza fallida mantiene manifiesto.

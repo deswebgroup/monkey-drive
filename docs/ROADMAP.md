@@ -33,3 +33,8 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 ## 1.0.5
 - [x] Separar envíos y verificación, preservar integridad y recuperación.
 - [ ] Validar en Windows 39 archivos, concurrencia efectiva, rendimiento, reinicio y reproducción Plex simultánea.
+
+
+## 1.0.7
+- [x] Estados reales de escritura y constancia de integridad persistente.
+- [ ] CI, recuperar 16 pendientes, validar S01E11/E12 y temporada completa desde Lenovo.

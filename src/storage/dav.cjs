@@ -10,14 +10,14 @@ const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'
 function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return p.join('/');}
 const href=(p,dir)=>'/'+p.split('/').map(encodeURIComponent).join('/')+(dir&&p?'/':'');
 async function startDav(storage){
- const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=0,metadata=false,stopping=false,reserved=0;const paths=new Set();const sockets=new Set();
+ const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=0,metadata=false,stopping=false,reserved=0;const paths=new Set();const sockets=new Set();const writeResults=new Map();
  const tree=storage.tree;
  const server=http.createServer({requestTimeout:0},async(req,res)=>{
  try{
  const auth=Buffer.from(req.headers.authorization||'');if(auth.length!==expected.length||!timingSafeEqual(auth,expected)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Monkey Drive"'}).end();return;}
  let p;try{p=route(req.url);}catch{res.writeHead(400).end();return;}
  const entry=tree.get(p),method=req.method;
- const started=Date.now();res.once('finish',()=>{if(storage.operations){storage.operations.push({method,status:res.statusCode,ms:Date.now()-started});if(storage.operations.length>100)storage.operations.shift();}});
+ const started=Date.now();res.once('finish',()=>{if(method==='PUT'){const k=p.toLowerCase();writeResults.delete(k);writeResults.set(k,{status:res.statusCode,at:Date.now()});if(writeResults.size>500)writeResults.delete(writeResults.keys().next().value);}if(storage.operations){storage.operations.push({method,status:res.statusCode,ms:Date.now()-started});if(storage.operations.length>100)storage.operations.shift();}});
  if(stopping){res.writeHead(503,{'Connection':'close'}).end();return;}
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
@@ -53,6 +53,6 @@ async function startDav(storage){
  });
  server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
- return {server,url:'http://127.0.0.1:'+server.address().port,secret,stop(){stopping=true;for(const s of sockets)s.destroy();server.close();},get writing(){return writing;}};
+ return {server,url:'http://127.0.0.1:'+server.address().port,secret,stop(){stopping=true;for(const s of sockets)s.destroy();server.close();},get writing(){return writing;},writeResults};
 }
 module.exports={startDav,route};
