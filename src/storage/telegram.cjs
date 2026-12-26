@@ -20,7 +20,7 @@ const {annotate}=require('./diagnostic-log.cjs');
 const {encodeCheckpoint,latestCheckpoint}=require('./checkpoint.cjs');
 const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
- constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.activeUploads=0;this.uploadPool=new ReadPool(12);this.transfers=new Map();this.transfer=null;this.inventory=null;this.checkpointState={state:'pendiente'};this.downloads=0;this.playbacks=0;this.downBytes=0;this.downSamples=[];this.readPool=new ReadPool(12);this.readCooldown=new ReadCooldown();this.premium=false;this.limit=segmentLimit(false);this.blockCache=new BlockCache();this.lastRead=0;this.lastError='';this.syncState={state:'pendiente'};this.documents=new Map();this.operations=[];this.syncInventory=new SyncInventory();this.readOnly=false;}
+ constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.activeUploads=0;this.uploadPool=new ReadPool(12);this.transfers=new Map();this.transfer=null;this.inventory=null;this.checkpointState={state:'pendiente'};this.downloads=0;this.playbacks=0;this.downBytes=0;this.downSamples=[];this.readPool=new ReadPool(12);this.readCooldown=new ReadCooldown();this.premium=false;this.limit=segmentLimit(false);this.blockCache=new BlockCache();this.lastRead=0;this.lastError='';this.syncState={state:'pendiente'};this.documents=new Map();this.operations=[];this.syncInventory=new SyncInventory();this.readOnly=false;this.writeBudget={reserved:0};}
  get busy(){return this.activeUploads>0;}
  activity(){return this.sharedActivity?this.sharedActivity():{playbacks:this.playbacks,lastRead:this.lastRead};}
  uploadConcurrency(){const a=this.activity();return concurrency(a.playbacks,Date.now()-a.lastRead<15000);}
@@ -60,7 +60,7 @@ class TelegramStorage{
  await this.detectLimit();signal?.throwIfAborted();source=await fs.open(filename,'r');const stat=await source.stat();if(!stat.isFile()||!Number.isSafeInteger(stat.size))throw Error('Archivo inválido');
  const parts=Array.isArray(checkpoint.parts)?checkpoint.parts.slice():[];let confirmed=parts.reduce((a,p)=>a+p.size,0);
  if(parts.some(p=>!Number.isSafeInteger(p.size)||p.size<=0||!Number.isSafeInteger(p.id)||p.id<=0)||confirmed>stat.size)throw Error('Checkpoint inválido');
- Object.assign(transfer,{name,path:group+'/'+name,state:'subiendo',size:stat.size,bytes:confirmed,confirmed,segments:parts.length,mbps:0,updated:Date.now()});
+ Object.assign(transfer,{name,path:group?group+'/'+name:name,state:'subiendo',size:stat.size,bytes:confirmed,confirmed,segments:parts.length,mbps:0,updated:Date.now()});
  const started=Date.now();const initial=confirmed;const samples=[{t:started,b:confirmed}];
  const update=(bytes)=>{const now=Date.now();transfer.bytes=bytes;transfer.mbps=Math.max(0,(bytes-initial)*8/Math.max(1000,now-started)/1000);transfer.averageMbps=transfer.mbps;const cutoff=now-5000; samples.push({t:now,b:bytes});while(samples.length>1&&samples[1].t<cutoff)samples.shift();const first=samples[0];transfer.instantMbps=(bytes-first.b)*8/Math.max(1000,now-first.t)/1000;transfer.etaSeconds=transfer.mbps>0?Math.ceil((stat.size-bytes)*8/(transfer.mbps*1e6)):null;transfer.updated=now;};
  dir=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-drive-'));const hash=createHash('sha256');
