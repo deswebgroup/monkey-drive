@@ -67,3 +67,6 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.2: recuperación de trabajos por checkpoint o candidatos exactos de Telegram, nunca deduce que un conjunto parcial está completo. Confirmación SHA-256 contra temporal local, persistencia previa a publicación, relectura acotada desde el byte confirmado. Actualización con pendientes inactivos solo tras verificar persistencia de manifiestos y temporales. Sin borrado remoto ni cambio de ruta de caché.
+
+
+1.0.3: verificación multipart por documento en orden con hash global, lectura alternativa GramJS por rangos sin cargar archivo completo en RAM. Los errores identifican segmento, byte y código; no se intenta eludir FLOOD_WAIT. El índice confirmado conserva nombre original y referencias de partes; no se altera formato remoto ni se publican segmentos huérfanos automáticamente. Lectura de archivo de un solo documento conserva ruta anterior.

@@ -1,0 +1,17 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),{createHash}=require('node:crypto');
+const {verifyMultipart,segmentRanges,libraryRange}=require('../src/storage/multipart.cjs');
+const {describeError}=require('../src/storage/recovery.cjs');
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const parts=[{id:1,size:2097152000},{id:2,size:19700000}];
+test('rangos atraviesan límite de segmento real sin truncar offset',()=>{assert.deepEqual([...segmentRanges(parts,2097151998,2097152002)].map(r=>[r.index,r.lo,r.hi]),[[0,2097151998,2097151999],[1,0,2]]);assert.deepEqual([...segmentRanges(parts,2097152000,2097152000)].map(r=>[r.index,r.lo,r.hi]),[[1,0,0]]);});
+test('rangos funcionan por encima de 4 GiB',()=>{const p=[...parts,{id:3,size:3000000000}];const r=[...segmentRanges(p,4294967296,4294967300)];assert.equal(r[0].index,2);assert.equal(r[0].lo,4294967296-2116852000);});
+const data=new Map([[1,Buffer.from('abcd')],[2,Buffer.from('efg')]]);
+const entry={size:7,sha256:sha('abcdefg'),parts:[{id:1,size:4},{id:2,size:3}]};
+const reader=async function*(p,start,end){yield data.get(p.id).subarray(start,end+1);};
+test('verifica fragmentos concatenados sin materializar archivo',async()=>{await verifyMultipart(entry,{primary:reader,alternate:async function*(){assert.fail('fallback innecesario');}});});
+test('continúa segundo segmento con fallback sin duplicar bytes del hash',async()=>{let calls=[];const primary=async function*(p,start,end){if(p.id===1){yield data.get(1);return;}yield Buffer.from('e');throw Error('Bloque incompleto');};await verifyMultipart(entry,{primary,alternate:async function*(p,start,end){calls.push([p.id,start]);yield* reader(p,start,end);}});assert.deepEqual(calls,[[2,1]]);});
+test('hash incorrecto nunca se confirma',async()=>{await assert.rejects(verifyMultipart({...entry,sha256:sha('incorrecto')},{primary:reader,alternate:reader}),/REMOTE_HASH_MISMATCH/);});
+test('error indica segmento y offset, sin exponer datos privados',async()=>{try{await verifyMultipart(entry,{primary:reader,alternate:reader,signal:AbortSignal.abort()});assert.fail();}catch(e){assert.equal(e.name,'AbortError');}const fail=async function*(){throw Error('OFFSET_INVALID');};await assert.rejects(verifyMultipart(entry,{primary:fail,alternate:fail,backoff:async()=>{}}),e=>{assert.match(describeError(e,'verificando remoto'),/Segmento 1 · byte 0 · GramJS · OFFSET_INVALID/);return true;});});
+test('fallback no ignora FLOOD_WAIT',async()=>{await assert.rejects(verifyMultipart(entry,{primary:async function*(){throw Error('FLOOD_WAIT_30');},alternate:async function*(){assert.fail('no debe eludir espera');}}),e=>e.segment.reason==='FLOOD_WAIT');});
+test('iterDownload usa documento y DC, conserva rango pedido',async()=>{const seen=[];const result=[];const client={async *iterDownload(o){seen.push(o);yield Buffer.from('efg');}};for await(const b of libraryRange({client,Api:{InputDocumentFileLocation:class{constructor(o){Object.assign(this,o);}}},bigInt:x=>x,document:async()=>({id:1,accessHash:2,fileReference:Buffer.from('x'),dcId:4}),part:{id:2,size:3},start:0,end:1}))result.push(b);assert.equal(Buffer.concat(result).toString(),'ef');assert.equal(seen[0].dcId,4);assert.equal(seen[0].limit,1);});

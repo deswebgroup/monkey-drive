@@ -26,3 +26,6 @@ Cada vez que se inicia Monkey Drive, recupera la sesión de Telegram, sincroniza
 
 ## Recuperar una carga con error (1.0.2)
 Conserva los originales, los temporales y los documentos de Telegram. Pulsa Reanudar pendientes con la unidad montada. Se buscarán referencias existentes y se comprobará SHA-256; durante la comprobación puede verse descarga sin subida. Si los datos son completos y coinciden, se registra el archivo y desaparece de la cola. Si faltan datos o hay ambigüedad, se conserva el error específico. No liberes rutas canceladas ni borres archivos para forzar una recuperación. Si una versión antigua bloquea el actualizador por trabajos fallidos, cierra Plex, desmonta, sal completamente de Monkey Drive y ejecuta el instalador nuevo desde Releases sin desinstalar ni borrar datos. No fuerces el cierre durante actividad.
+
+
+1.0.3: los documentos segment-N.bin son fragmentos binarios, no vídeos convertidos. No renombrar ni borrar en Telegram. Si la comprobación falla, Reanudar pendientes reintenta las referencias guardadas; se muestra segmento y byte del error. Tras comprobar SHA-256 se publica el índice que permite sincronizar otro equipo. La presencia en T: antes de confirmación puede corresponder a caché local. Comprobar en un segundo equipo y mantener un escritor por canal.
