@@ -119,3 +119,6 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 - [x] Android 1.1.4: logo original Windows, navegación, persistencia de vínculos por cuenta y paquete de firma local.
 - [ ] CI Android 1.1.4, prueba de cierre forzado/reinicio y restauración, actualización con firma propia, validación de SAF.
+
+- [x] Windows 1.1.4: Monkey Plex Engine, recuperación y caché de lectura, prioridad y diagnóstico básico.
+- [ ] CI oficial y pruebas reales Plex Web/móvil, múltiples sesiones y carga simultánea. Media Optimizer FFprobe/FFmpeg queda separado.

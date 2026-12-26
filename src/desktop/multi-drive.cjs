@@ -20,7 +20,7 @@ class MultiDrive{
  async load(){try{this.units=validateUnits(JSON.parse(await fs.readFile(this.file,'utf8')),this.primary.channelId,this.primaryDrive());}catch(e){if(e.code!=='ENOENT')throw e;}return this;}
  async persist(next){next=validateUnits(next,this.primary.channelId,this.primaryDrive());await fs.mkdir(path.dirname(this.file),{recursive:true});const tmp=this.file+'.'+randomUUID()+'.tmp';try{const fd=await fs.open(tmp,'wx');try{await fd.writeFile(JSON.stringify(next));await fd.sync();}finally{await fd.close();}await fs.rename(tmp,this.file);this.units=next;}finally{await fs.rm(tmp,{force:true});}}
  hasLetter(d){return this.units.some(u=>u.drive===d);}
- activity(){const sources=[this.primary,...[...this.live.values()].map(x=>x.storage)];return {playbacks:sources.reduce((n,s)=>n+(s.playbacks||0),0),lastRead:Math.max(0,...sources.map(s=>s.lastRead||0))};}
+ activity(){const sources=[this.primary,...[...this.live.values()].map(x=>x.storage)];return {playbacks:sources.reduce((n,s)=>n+(s.playbacks||0),0),downloads:sources.reduce((n,s)=>n+(s.downloads||0),0),lastRead:Math.max(0,...sources.map(s=>s.lastRead||0))};}
  get mounted(){return this.live.size>0;}
  get downloads(){return [...this.live.values()].some(c=>c.storage.downloads>0);}
  get activeWrites(){return [...this.live.values()].some(c=>c.storage.importing||c.storage.busy||c.storage.queue?.running||c.dav?.writing);}

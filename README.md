@@ -62,3 +62,5 @@ Android 1.1.4: identidad Windows, vínculos persistentes y firma local PowerShel
 
 ## Firma y distribución Android
 Consultar [registro de firma Android](docs/FIRMA_ANDROID.md) antes de generar o distribuir cualquier APK nueva. Mantener applicationId, aumentar versionCode, usar el JKS local existente y verificar la huella pública registrada. Nunca almacenar claves privadas en GitHub.
+
+Windows 1.1.4 — Monkey Plex Engine: lectura adaptativa, recuperación temporal y caché para Plex. Ver [guía técnica](docs/PLEX_ENGINE.md). No altera formatos, bibliotecas ni Android. CI oficial y validación real pendientes.

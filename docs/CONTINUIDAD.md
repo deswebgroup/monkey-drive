@@ -153,3 +153,6 @@ Android 1.1.4: propietario pide logo Windows idéntico, interfaz coherente, unid
 
 
 26/12/2026 — Firma Android 1.1.4 confirmada por captura del propietario. Se generó `MonkeyDrive-release-signed.apk` con el JKS local y alias monkeydrive; verificación v2/v3 exitosa. Se crea [FIRMA_ANDROID.md](FIRMA_ANDROID.md) como fuente de continuidad para futuras APK, con huella SHA-256 del certificado, comandos y custodia. No se accedió al JKS ni se almacenaron secretos. Instalación y restauración real pendientes. Cambio exclusivo de documentación, sin nueva compilación.
+
+
+Windows 1.1.4 Monkey Plex Engine: autorizado por propietario tras incidentes de lectura 1.1.3. Revisados 22 eventos y presupuesto incompatible de 12 s frente a FLOOD_WAIT 13 s. Se implementa recuperación coordinada, prioridad de lectura, caché RAM 64 MiB/unidad y retención VFS 12 h, sincronización incremental diferida y métricas básicas. No se modifican códecs ni contenido. Ver [PLEX_ENGINE.md](PLEX_ENGINE.md). CI oficial y validación real pendientes; Android 1.1.4 intacto.

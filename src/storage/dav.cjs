@@ -5,6 +5,7 @@ const {pipeline}=require('node:stream/promises'),{createWriteStream}=require('no
 const {diskSpace,canStage}=require('./policy.cjs');
 const {MAX_WRITES}=require('./transfer-policy.cjs');
 const {floodSeconds}=require('./read-cooldown.cjs');
+const {DAV_IDLE}=require('./plex-engine.cjs');
 const {Transform}=require('node:stream');
 const {parseRange}=require('./ranges.cjs'),{valid,protectedRoot,canonicalPath}=require('./tree.cjs');
 const {fingerprint}=require('./queue.cjs');
@@ -68,7 +69,7 @@ async function startDav(storage){
  const headers={'Accept-Ranges':'bytes','Content-Length':range.end-range.start+1,'Content-Type':'application/octet-stream'};
  if(range.partial)headers['Content-Range']='bytes '+range.start+'-'+range.end+'/'+entry.size;
  if(method==='HEAD'||!entry.size){res.writeHead(range.partial?206:200,headers).end();return;}
- active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);res.setTimeout(20000,()=>{storage.diagnostics?.record(Error('TIMEOUT'),{stage:'WebDAV',method:'GET',path:p});controller.abort();res.destroy();});try{for await(const data of storage.read(entry,range.start,range.end,controller.signal,{report:false})){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}catch(e){if(controller.signal.aborted||res.destroyed)return;const seconds=floodSeconds(e),status=seconds!==null?503:502;storage.diagnostics?.record(e,{stage:'WebDAV',method:'GET',path:p,httpStatus:res.headersSent?res.statusCode:status});if(res.headersSent)res.destroy();else res.writeHead(status,seconds!==null?{'Retry-After':String(seconds)}:{}).end();}finally{res.off('close',stop);active--;}
+ active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);res.setTimeout(DAV_IDLE,()=>{storage.diagnostics?.record(Error('TIMEOUT'),{stage:'WebDAV',method:'GET',path:p});controller.abort();res.destroy();});try{for await(const data of storage.read(entry,range.start,range.end,controller.signal,{report:false})){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}catch(e){if(controller.signal.aborted||res.destroyed)return;const seconds=floodSeconds(e),status=seconds!==null?503:502;storage.diagnostics?.record(e,{stage:'WebDAV',method:'GET',path:p,httpStatus:res.headersSent?res.statusCode:status});if(res.headersSent)res.destroy();else res.writeHead(status,seconds!==null?{'Retry-After':String(seconds)}:{}).end();}finally{res.off('close',stop);active--;}
  }catch(e){if(res.destroyed||e.name==='AbortError')return;storage.diagnostics?.record(e,{stage:'WebDAV',method:req.method,httpStatus:res.headersSent?res.statusCode:502});if(res.headersSent)res.destroy();else res.writeHead(502).end();}
  });
  server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});

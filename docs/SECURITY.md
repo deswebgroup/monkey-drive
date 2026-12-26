@@ -53,3 +53,5 @@ Android 1.1.4: vinculaciones cifradas por cuenta y no expuestas hasta GetMe; com
 
 
 Firma Android: [registro y custodia de firma](FIRMA_ANDROID.md). La huella pública registrada es referencia para comprobar futuras APK; comparar tras cada firma. La clave privada permanece exclusivamente bajo custodia del propietario; respaldo cifrado recomendado. No subir JKS/keystore/contraseñas. No confundir verificación de firma con auditoría de seguridad.
+
+Windows 1.1.4: se preserva integridad de bloques y verificación SHA-256, límites de concurrencia y espera impuesta por Telegram; sin eludir cuotas. Caché local puede conservar datos 12 h y sigue sujeta a límites flexibles de Rclone. No almacenar ni publicar secretos en diagnóstico.
