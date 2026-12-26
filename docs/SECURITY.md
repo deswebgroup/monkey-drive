@@ -48,3 +48,5 @@ MultiDrive fase 1: selección explícita de canal privado por ID; perfiles y cac
 
 
 1.1.3: carpeta Telegram App protegida; eliminación de directorios vacíos con confirmación y sin borrar mensajes remotos. Archivos generales se guardan como datos, no se ejecutan automáticamente. Se conserva modo solo lectura previo; habilitación RW explícita en unidad desmontada. Validar permisos, presupuestos compartidos y conservación de pendientes antes de distribuir. No almacenar documentos personales sensibles sin cifrado de contenido adicional: canales Telegram ordinarios no son cifrado extremo a extremo.
+
+Android 1.1.4: vinculaciones cifradas por cuenta y no expuestas hasta GetMe; comprobación de generación antes de persistir. Firma APK fuera de GitHub; script no recibe contraseñas por parámetros, comprueba hash del artefacto y firma final, conserva keystore. AAR comunitaria todavía requiere revisión.

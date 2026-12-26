@@ -57,3 +57,5 @@ MultiDrive integrado en Inicio y Mis archivos. Selector de unidades, navegación
 Almacenamiento general por canal, Telegram App, carpetas libres y modos de escritura por unidad. Nuevas unidades sin Movies/Series por defecto; las existentes conservan sus carpetas. Las carpetas vacías se eliminan con registro remoto. Documentos de cualquier extensión se importan y organizan; mensajes de texto nativos y fotos nativas aún pendientes. Actualizar todos los clientes compatibles antes de modificar la estructura; 1.1.2 y Android 1.1.1 no entienden las nuevas operaciones. Rama separada, no distribución automática hasta validar.
 
 Windows 1.1.3: promoción controlada a main autorizada por el propietario tras CI de desarrollo exitoso. Se simplifica Inicio sin retirar tarjetas de unidades. Publicación oficial pendiente de CI; actualizar clientes compatibles antes de editar estructura compartida.
+
+Android 1.1.4: identidad Windows, vínculos persistentes y firma local PowerShell incluida en artefacto Android. Mantiene mismo applicationId y solo lectura. CI y prueba real pendientes; Windows conserva 1.1.3.

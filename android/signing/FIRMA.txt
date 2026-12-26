@@ -1,0 +1,9 @@
+MONKEY DRIVE — FIRMA LOCAL EN WINDOWS
+
+1. Extrae el ZIP completo en una carpeta.
+2. Abre PowerShell en esa carpeta.
+3. Ejecuta: powershell -NoProfile -ExecutionPolicy Bypass -File .\Firmar-MonkeyDrive.ps1
+4. Indica la ruta de tu keystore .jks, alias y las contraseñas cuando apksigner las solicite. Si ambas coinciden, puede solicitar solo una.
+5. Instala MonkeyDrive-release-signed.apk, que se genera únicamente tras validar firma y alineación.
+
+Usa siempre el mismo keystore y alias para actualizar sin perder datos. Si instalaste el APK debug con otra firma, Android no permitirá sustituirlo directamente. Desinstalar elimina la sesión y las unidades guardadas localmente; no elimina el contenido de Telegram. No compartas claves ni contraseñas. Requiere Android SDK Build-Tools 35.0.0+ y Java. La firma se realiza en tu PC, no en GitHub.

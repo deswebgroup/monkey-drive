@@ -116,3 +116,6 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 - [x] CI Windows y Android 1.1.3 de desarrollo exitosos; promoción Windows a main autorizada, simplificación de Inicio.
 - [ ] CI oficial y release Windows 1.1.3, pruebas reales de migración y escritura.
+
+- [x] Android 1.1.4: logo original Windows, navegación, persistencia de vínculos por cuenta y paquete de firma local.
+- [ ] CI Android 1.1.4, prueba de cierre forzado/reinicio y restauración, actualización con firma propia, validación de SAF.
