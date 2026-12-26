@@ -49,3 +49,10 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [ ] Gestionar espera de lectura con presupuesto acotado, cancelación y reanudación por rango; tratar pausas temporales sin cascada de 502.
 - [ ] Adaptar concurrencia de lectura/verificación a respuestas del servidor, sin cambiar sesiones ni evadir pausas.
 - [ ] Pruebas con FLOOD_WAIT de 2–10 s y pausas más largas, abortos normales, rangos parciales y verificación simultánea; verificar integridad y rendimiento real con Plex y Lenovo.
+
+
+### Cola VFS / aprovechamiento de concurrencia (prioridad siguiente revisión)
+- [x] Documentar captura de 32 pendientes y cero envíos mientras se verifica un archivo.
+- [ ] Exponer elegibilidad, intentos y demora VFS, ocupación de recepción/transferencias/verificaciones, espacio y razones de rechazo WebDAV; distinguir espera local, API y recuperación.
+- [ ] Reproducir caso de 32 pendientes con verificación lenta y comprobar que las tres posiciones de envío pueden mantenerse ocupadas cuando hay archivos elegibles y no hay pausa ni falta de recursos.
+- [ ] Validar recuperación de 409/503/507 y evitar duplicados o bloqueos de PUT; conservar comprobantes y confirmación durable; probar en Windows y Lenovo con Plex.
