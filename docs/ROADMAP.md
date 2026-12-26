@@ -62,3 +62,9 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [x] Margen de recepción y preparación durable, unión de trabajo PUT/planificador, diagnóstico de admisión y VFS.
 - [x] Reintento de bloque ante pausa breve, clasificación FLOOD_WAIT y cancelación normal.
 - [ ] CI y prueba de 32 pendientes en Windows, medición de tiempos elegibles, caudal, memoria/disco y reproducción Plex simultánea. Validar pausas largas y recuperación desde Lenovo.
+
+
+## 1.1.0
+- [x] Telegram Direct, importación de vídeos y movimiento sin recarga.
+- [x] Recuperación VFS acotada y unión de PUT repetidos.
+- [ ] CI, pruebas reales de 32 archivos, diagnóstico de motivos VFS restantes y sincronización desde segundo equipo. Validar vídeos enviados desde móvil como documento y multimedia, colisiones, movimientos y reproducción Plex.

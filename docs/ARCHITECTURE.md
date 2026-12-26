@@ -97,3 +97,6 @@ La concurrencia de Rclone (--transfers=5) no garantiza tres envíos Telegram si 
 
 
 1.0.9: MAX_WRITES=8 separa posiciones de PUT de MAX_JOBS=5 (3 envíos, 2 verificaciones). El PUT conserva ACK posterior a commit remoto, espera capacidad tras persistencia local, comparte promesa con planificador y libera reserva de recepción; no se cambia semántica de durabilidad ni se fuerza expiry VFS. ReadCooldown interactive reintenta bloque con presupuesto de espera de 12 s, recuperación 2/4 solicitudes antes de volver al máximo; el plazo HTTP existente sigue acotado. GET distingue espera conocida y fallo, abortos normales y respuesta iniciada. No cambia formato ni comprobación SHA-256.
+
+
+1.1.0: direct.cjs indexa documentos de vídeo ajenos al protocolo Monkey Drive en raíz Telegram Direct, deduplica IDs y resuelve nombres repetidos; journal MOVE admite esta raíz y preserva referencias. Se examinan documentos antiguos no registrados incluso tras checkpoint. VFS recovery acotado usa API RC local autenticada; mantiene límites de 3 envíos/2 comprobaciones/8 PUT, no evade espera API. PUT repetido se une al mismo trabajo después de hash del cuerpo, no por tamaño. MKCOL independiente usa serialización Tree. ACK remoto y SHA-256 de cargas Windows se mantienen.

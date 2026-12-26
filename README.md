@@ -1,8 +1,8 @@
-# Monkey Drive 1.0
+# Monkey Drive 1.1
 
 Aplicación Windows x64 de DESWEBGROUP para acceder a archivos autorizados almacenados en un canal privado de Telegram mediante una unidad virtual configurable. Diseñada para escritorio, con lectura bajo demanda y compatibilidad de prueba con Plex.
 
-**Estado: versión 1.0.9 para piloto público controlado.** El usuario confirmó reproducción rápida en Plex desde la unidad T: en Alpha 19. La versión 1.0 conserva ese motor. El CI de 1.0.8 terminó correctamente y el instalador está publicado; el usuario reportó mejor rendimiento de las transferencias en 1.0.7. 1.0.9 separa recepción de Windows y posiciones remotas, muestra esperas VFS y recupera lecturas cortas tras FLOOD_WAIT. CI y validación real de 1.0.9 pendientes. Consulta Continuidad y Roadmap.
+**Estado: versión 1.1.0 para piloto público controlado.** El usuario confirmó reproducción rápida en Plex desde la unidad T: en Alpha 19. La versión 1.0 conserva ese motor. El CI de 1.0.8 terminó correctamente y el instalador está publicado; el usuario reportó mejor rendimiento de las transferencias en 1.0.7. 1.0.9 separa recepción de Windows y posiciones remotas, muestra esperas VFS y recupera lecturas cortas tras FLOOD_WAIT. CI y validación real de 1.0.9 pendientes. Consulta Continuidad y Roadmap.
 
 ## Instalación
 1. Descarga el instalador Windows desde [Releases](https://github.com/deswebgroup/monkey-drive/releases). Comprueba la versión y SHA-256. El instalador no tiene firma digital.
@@ -32,3 +32,6 @@ No cortes ni elimines la única copia de tus archivos; una escritura local no im
 
 ## Referencias
 Xerife TeleDisco como referencia conceptual; Google Drive, OneDrive y el Explorador de Windows como referencias de navegación y organización. Identidad Monkey Panel: Storm Gray, Matte Black y Monkey Orange. Sin copiar código, logotipos o credenciales de terceros.
+
+
+1.1.0: Telegram Direct importa vídeos enviados directamente al canal, sin recarga; mueve los archivos a Movies o Series mediante la unidad virtual. La recuperación VFS utiliza la API local de Rclone con límites y solo para resolver esperas locales. Mantiene confirmación remota y SHA-256 de cargas desde Windows. CI y validación en equipo real pendientes.

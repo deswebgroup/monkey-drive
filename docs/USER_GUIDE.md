@@ -63,3 +63,7 @@ FLOOD_WAIT es una pausa solicitada por Telegram. En 1.0.8 una lectura de Windows
 
 
 1.0.9: Inicio muestra archivos elegibles y con espera de Windows, recepción, posiciones de envío/verificación y pausa de Telegram. Un archivo recibido en disco no está confirmado remotamente. Los últimos HTTP y razones de admisión permiten distinguir cola pausada, ruta ocupada, espacio insuficiente o capacidad local. No fuerces reintentos ni borres temporales. Las pausas breves de lectura se gestionan automáticamente; pausas largas pueden interrumpir reproducción y requieren reintento del cliente. Actualiza tras terminar cargas y desmontar.
+
+
+## Telegram Direct (1.1.0)
+Envía un vídeo al mismo canal privado Monkey Drive desde Telegram, preferiblemente como archivo para conservar nombre y calidad. Al sincronizar, aparece en T:\\Telegram Direct (si se envía como vídeo sin nombre se genera uno). Mueve desde esa carpeta a Movies o Series con el Explorador, sin recargar bytes. Si hay cargas pendientes, espera a que termine la actividad o sincroniza cuando esté libre. No se importan mensajes de texto, fragmentos internos ni documentos que no sean vídeos. No se permite eliminar directamente desde Telegram Direct; organiza mediante movimiento. Conserva originales. La cola intenta recuperar esperas locales de Rclone sin saltar pausas de Telegram; no vuelvas a copiar los pendientes ni borres caché. Ver detalle conserva motivos de conflicto.

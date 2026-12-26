@@ -30,3 +30,6 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.0.9: margen de recepción limitado a ocho PUT, reserva de disco y fsync previos al manifiesto; no confirma escritura antes de verificar e indexar. No adelanta esperas de VFS o Telegram, no usa sesiones alternativas. Diagnóstico conserva códigos permitidos, no secretos ni datos crudos.
+
+
+1.1.0: importación directa limitada a vídeos de canal vinculado, nombres seguros y sin ejecución de contenido; referencia remota no equivale a SHA-256 comprobado contra original. PUT repetido requiere identidad de bytes y commit, no ACK prematuro. RC autenticado en loopback, operación de elegibilidad acotada; no se cambian sesiones, no se eliminan remotos ni caché.

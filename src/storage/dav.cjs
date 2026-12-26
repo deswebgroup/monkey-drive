@@ -1,12 +1,13 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs/promises'),path=require('node:path');
-const {randomBytes,timingSafeEqual,randomUUID}=require('node:crypto');
+const {randomBytes,timingSafeEqual,randomUUID,createHash}=require('node:crypto');
 const {pipeline}=require('node:stream/promises'),{createWriteStream}=require('node:fs');
 const {diskSpace,canStage}=require('./policy.cjs');
 const {MAX_WRITES}=require('./transfer-policy.cjs');
 const {floodSeconds}=require('./read-cooldown.cjs');
 const {Transform}=require('node:stream');
-const {parseRange}=require('./ranges.cjs'),{valid}=require('./tree.cjs');
+const {parseRange}=require('./ranges.cjs'),{valid,protectedRoot}=require('./tree.cjs');
+const {fingerprint}=require('./queue.cjs');
 const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
 function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return p.join('/');}
 const href=(p,dir)=>'/'+p.split('/').map(encodeURIComponent).join('/')+(dir&&p?'/':'');
@@ -23,19 +24,37 @@ async function startDav(storage){
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
  if(storage.queue.paused){rejectWrite(503,'QUEUE_PAUSED',30);return;}
- const put=method==='PUT';const k=p.toLowerCase();const blocked=metadata?'METADATA_BUSY':paths.has(k)?'PATH_BUSY':!put&&(writing||storage.queue.running)?'METADATA_BUSY':put&&writing>=MAX_WRITES?'RECEIVE_CAPACITY':null;if(blocked){rejectWrite(503,blocked,2);return;}writing++;paths.add(k);if(!put)metadata=true;
+ const put=method==='PUT';const k=p.toLowerCase();const blocked=metadata?'METADATA_BUSY':paths.has(k)?'PATH_BUSY':!put&&method!=='MKCOL'&&(writing||storage.queue.running)?'METADATA_BUSY':put&&writing>=MAX_WRITES?'RECEIVE_CAPACITY':null;if(blocked){rejectWrite(503,blocked,2);return;}writing++;paths.add(k);if(!put&&method!=='MKCOL')metadata=true;
  try{
  if(!p){res.writeHead(403).end();return;}
- if(put&&storage.queue.blocked(p)){rejectWrite(403,'PATH_CANCELLED');return;}if(storage.queue.jobs.some(j=>j.path.toLowerCase()===p.toLowerCase()||j.path.toLowerCase().startsWith(p.toLowerCase()+'/'))){rejectWrite(409,'PATH_PENDING');return;}
+ if(put&&storage.queue.blocked(p)){rejectWrite(403,'PATH_CANCELLED');return;}
+ const pending=storage.queue.jobs.find(j=>j.path.toLowerCase()===k);
+ if(put&&pending&&!['cancelado','completado'].includes(pending.state)){
+  // Rclone may retry a PUT whose durable job is already owned by the planner.
+  // Prove identity from the incoming bytes, never just path/size.
+  if(Number(req.headers['content-length'])!==pending.size){rejectWrite(409,'PENDING_CONTENT_CONFLICT');return;}
+  if(pending.state==='error'&&(!pending.retryAt||pending.retryAt>Date.now())){rejectWrite(503,'QUEUE_RETRY',Math.max(2,Math.ceil(((pending.retryAt||Date.now()+30000)-Date.now())/1000)));return;}
+  const hash=createHash('sha256');let bytes=0;
+  try{
+   let expectedHash=pending.sha256;
+   if(!expectedHash){try{expectedHash=await fingerprint(storage.queue.file(pending));}catch(e){expectedHash=tree.get(p)?.sha256;if(!expectedHash)throw e;}}
+   receiving++;try{for await(const chunk of req){bytes+=chunk.length;if(bytes>pending.size)throw Error('PENDING_CONTENT_CONFLICT');hash.update(chunk);}}finally{receiving--;}
+   if(bytes!==pending.size||hash.digest('hex')!==expectedHash){rejectWrite(409,'PENDING_CONTENT_CONFLICT');return;}
+   const done=await storage.queue.runWhenReady(pending);
+   if(done){res.writeHead(entry?204:201).end();return;}
+   rejectWrite(503,'QUEUE_PAUSED',30);return;
+  }catch(e){if(!res.destroyed)rejectWrite(e.message==='PENDING_CONTENT_CONFLICT'?409:503,e.message==='PENDING_CONTENT_CONFLICT'?'PENDING_CONTENT_CONFLICT':'QUEUE_RETRY',30);return;}
+ }
+ if(storage.queue.jobs.some(j=>j.path.toLowerCase()===k||j.path.toLowerCase().startsWith(k+'/'))){rejectWrite(409,'PATH_PENDING');return;}
  if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
- if(method==='DELETE'){if(!entry){res.writeHead(404).end();return;}await tree.remove(p);res.writeHead(204).end();return;}
- if(method==='MOVE'){if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}if(storage.queue.jobs.some(j=>j.path.toLowerCase()===target.toLowerCase()||j.path.toLowerCase().startsWith(target.toLowerCase()+'/'))){res.writeHead(409).end();return;}await tree.move(p,target,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
+ if(method==='DELETE'){if(protectedRoot(p)||/^Telegram Direct\//i.test(p)){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}await tree.remove(p);res.writeHead(204).end();return;}
+ if(method==='MOVE'){if(protectedRoot(p)){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}if(storage.queue.jobs.some(j=>j.path.toLowerCase()===target.toLowerCase()||j.path.toLowerCase().startsWith(target.toLowerCase()+'/'))){res.writeHead(409).end();return;}await tree.move(p,target,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){rejectWrite(409,'PARENT_UNAVAILABLE');return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
  let reservation=0,receivingNow=false,preparedNow=false;try{const size=Number(req.headers['content-length']);const free=(await diskSpace(storage.spool)).free;if(!canStage(free-reserved,size)){rejectWrite(507,'STAGING_SPACE');return;}reserved+=size;reservation=size;receiving++;receivingNow=true;let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
  const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);reserved-=reservation;reservation=0;receiving--;receivingNow=false;prepared++;preparedNow=true;if(stopping||storage.queue.paused){j.state='pausado';await storage.queue.save(j);if(!res.destroyed)rejectWrite(503,'QUEUE_PAUSED',30);return;}const done=await storage.queue.runWhenReady(j);if(done)res.writeHead(entry?204:201).end();else rejectWrite(storage.queue.paused?503:403,storage.queue.paused?'QUEUE_PAUSED':'PATH_CANCELLED',storage.queue.paused?30:undefined);}
  catch(e){if(!storage.queue.jobs.some(j=>j.id===id)){storage.diagnostics?.record(e,{stage:'WebDAV',method:'PUT',path:p,httpStatus:502});await fs.rm(temp,{force:true}).catch(()=>{});}if(!res.destroyed){writeReason=e.code==='QUEUE_RETRY'||e.message==='QUEUE_RETRY'?'QUEUE_RETRY':'TRANSFER_FAILED';res.writeHead(502).end();}}finally{reserved-=reservation;if(receivingNow)receiving--;if(preparedNow)prepared--;}return;
- }finally{writing--;paths.delete(k);if(!put)metadata=false;}
+ }finally{writing--;paths.delete(k);if(!put&&method!=='MKCOL')metadata=false;}
  }
  if(!entry){res.writeHead(404).end();return;}
  if(method==='PROPFIND'){
