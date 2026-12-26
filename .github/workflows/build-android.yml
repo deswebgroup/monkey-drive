@@ -2,7 +2,7 @@ name: Compilar Monkey Drive Android
 on:
   workflow_dispatch:
   push:
-    branches: ['develop/1.1.1']
+    branches: ['develop/1.1.1', 'develop/1.1.3']
     paths: ['android/**', '.github/workflows/build-android.yml']
 permissions:
   contents: read
@@ -35,6 +35,9 @@ jobs:
       - name: Pruebas, lint y APK
         working-directory: android
         run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease
+      - name: Leer versión
+        id: version
+        run: echo "name=$(sed -n "s/.*versionName '\([^']*\)'.*/\1/p" android/app/build.gradle)" >> "$GITHUB_OUTPUT"
       - name: Preparar artefactos
         run: |
           set -euo pipefail
@@ -45,7 +48,7 @@ jobs:
           sha256sum *.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: MonkeyDrive-Android-1.1.1
+          name: MonkeyDrive-Android-${{ steps.version.outputs.name }}
           path: mobile-build/
           if-no-files-found: error
           retention-days: 30

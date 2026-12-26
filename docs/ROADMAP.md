@@ -110,3 +110,6 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 ## 1.1.3 aprobado
 - [x] Código inicial de carpetas libres, Telegram App, eliminación vacía persistente, documentos generales y modo RW adicional.
 - [ ] CI, validación de regresión en Windows, simultaneidad entre canales, prueba de migración, actualización compatible Android y soporte para mensajes de texto/fotos nativos. No promover automáticamente.
+
+- [x] Código de compatibilidad Android 1.1.3 (rutas libres, alias, rmdir y documentos generales).
+- [ ] CI Android, prueba de lectura del índice compartido y prueba real antes de usar 1.1.3 en producción.

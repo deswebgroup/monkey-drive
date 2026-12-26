@@ -29,7 +29,7 @@ public final class MainActivity extends Activity {
  private void run(String label,Task task){if(busy)return;busy=true;notice=label;render();work.execute(()->{String msg="";try{task.run();}catch(Exception e){msg=e instanceof java.io.IOException?e.getMessage():"No se pudo completar la operación. Revisa configuración y conexión.";}String result=msg;runOnUiThread(()->{if(isFinishing())return;busy=false;notice=result;render();});});}
  private void render(){
   renderedState=engine.state();renderedError=engine.error();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BLACK);page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(20),dp(18),dp(20),dp(32));scroll.addView(page);scroll.setOnApplyWindowInsetsListener((v,insets)->{page.setPadding(dp(20)+insets.getSystemWindowInsetLeft(),dp(18)+insets.getSystemWindowInsetTop(),dp(20)+insets.getSystemWindowInsetRight(),dp(32)+insets.getSystemWindowInsetBottom());return insets;});setContentView(scroll);scroll.requestApplyInsets();
-  add(page,text("MONKEY DRIVE",25,ORANGE,true));add(page,text("DESWEBGROUP  /  BIBLIOTECA MULTIMEDIA",11,MUTED,true));
+  add(page,text("MONKEY DRIVE",25,ORANGE,true));add(page,text("DESWEBGROUP  /  ALMACENAMIENTO PERSONAL",11,MUTED,true));
   if(!notice.isEmpty())add(page,text(notice,14,MUTED,false));if(!engine.error().isEmpty())add(page,text(engine.error(),14,0xffffa894,false));
   if(!engine.ready()){auth();return;}
   List<TelegramEngine.Unit> units=engine.units();long total=0;int files=0;for(TelegramEngine.Unit u:units){total+=u.library().bytes;files+=u.library().count;}
@@ -42,9 +42,9 @@ public final class MainActivity extends Activity {
    LinearLayout c=card();add(c,text(u.title(),19,WHITE,true));add(c,text(path.isEmpty()?"Biblioteca":path,14,MUTED,false));button(c,path.isEmpty()?"← Mis unidades":"← Subir nivel",false,()->{if(path.isEmpty())selected=0;else path=LibraryIndex.parent(path);render();});
    button(c,"Sincronizar canal",false,()->run("Sincronizando biblioteca…",()->engine.sync(new TelegramEngine.Channel(u.id(),u.title()))));
    List<LibraryIndex.Node> nodes=u.library().children(path);if(nodes.isEmpty())add(c,text("Carpeta vacía",14,MUTED,false));
-   for(LibraryIndex.Node n:nodes){if(!n.dir()&&!LibraryIndex.MEDIA.matcher(n.path()).find())continue;LinearLayout item=card();add(item,text((n.dir()?"📁  ":"▶  ")+LibraryIndex.name(n.path()),16,WHITE,true));if(!n.dir())add(item,text(fmt(n.size()),13,MUTED,false));button(item,n.dir()?"Abrir carpeta":"Abrir archivo",false,()->{if(n.dir()){path=n.path();render();}else open(u,n);});}
+   for(LibraryIndex.Node n:nodes){LinearLayout item=card();add(item,text((n.dir()?"📁  ":"▪  ")+LibraryIndex.name(n.path()),16,WHITE,true));if(!n.dir())add(item,text(fmt(n.size()),13,MUTED,false));button(item,n.dir()?"Abrir carpeta":"Abrir archivo",false,()->{if(n.dir()){path=n.path();render();}else open(u,n);});}
   }
-  add(page,text("Monkey Drive 1.1.1 · desarrollo Android",12,MUTED,false));
+  add(page,text("Monkey Drive 1.1.3 · desarrollo Android",12,MUTED,false));
  }
  private void choose(List<TelegramEngine.Channel> channels){if(isFinishing())return;if(channels.isEmpty()){notice="No se encontraron canales privados.";render();return;}String[] titles=channels.stream().map(c->c.title()+" · "+c.id()).toArray(String[]::new);new AlertDialog.Builder(this).setTitle("Selecciona el canal de Monkey Drive").setItems(titles,(d,i)->{TelegramEngine.Channel c=channels.get(i);new AlertDialog.Builder(this).setMessage("¿Vincular "+c.title()+"? Solo se leerá el canal.").setNegativeButton("Cancelar",null).setPositiveButton("Vincular",(x,y)->run("Reconstruyendo índice remoto…",()->engine.sync(c))).show();}).setNegativeButton("Cancelar",null).show();}
  private void auth(){LinearLayout c=card();String s=engine.state();add(c,text("Vincular Telegram",20,WHITE,true));add(c,text("Sesión propia, protegida en este dispositivo. No compartas las claves ni los códigos.",14,MUTED,false));
