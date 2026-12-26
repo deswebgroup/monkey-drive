@@ -3,14 +3,17 @@ const {documentOf}=require('./document-check.cjs');
 const {safeName}=require('./catalog.cjs');
 const ROOT='Telegram Direct';
 const mediaExtensions=/\.(?:mkv|mp4|m4v|mov|avi|webm|mpeg|mpg|ts|m2ts|wmv|flv|3gp|ogv)$/i;
+const posterExtensions=/\.(?:jpe?g|png|webp)$/i;
+const posterMimes={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'};
 function directCandidate(msg){
  const doc=documentOf(msg),size=Number(doc?.size),name=doc?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
  if(!doc||!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0)return null;
  if(/^\s*Monkey Drive(?:\s|$)/i.test(msg.message||'')||/^segment-\d+\.bin$/i.test(name||''))return null;
  const mime=String(doc.mimeType||'').toLowerCase();
- if(!mime.startsWith('video/')&&!mediaExtensions.test(name||''))return null;
- const ext=({'video/webm':'.webm','video/x-matroska':'.mkv','video/quicktime':'.mov','video/x-msvideo':'.avi','video/mpeg':'.mpeg','video/mp4':'.mp4'})[mime]|| (mediaExtensions.test(name||'')?name.match(mediaExtensions)[0]:'.bin');
- const filename=safeName(name)&&name!=='.'&&name!=='..'?name:'Telegram-'+msg.id+ext;
+ const poster=Object.hasOwn(posterMimes,mime)||(mime==='application/octet-stream'&&posterExtensions.test(name||''));
+ if(!poster&&!mime.startsWith('video/')&&!mediaExtensions.test(name||''))return null;
+ const ext=poster?(posterMimes[mime]||name.match(posterExtensions)[0]):({'video/webm':'.webm','video/x-matroska':'.mkv','video/quicktime':'.mov','video/x-msvideo':'.avi','video/mpeg':'.mpeg','video/mp4':'.mp4'})[mime]|| (mediaExtensions.test(name||'')?name.match(mediaExtensions)[0]:'.bin');
+ const filename=safeName(name)&&name!=='.'&&name!=='..'&&(poster?posterExtensions.test(name):mediaExtensions.test(name))?name:'Telegram-'+msg.id+ext;
  return {path:ROOT+'/'+filename,dir:false,size,parts:[{id:msg.id,size}],source:'telegram-direct',recovered:true};
 }
 function importDirect(nodes,messages,jobs=[]){

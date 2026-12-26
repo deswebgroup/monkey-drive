@@ -75,3 +75,12 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [ ] 1.1.1 propuesta: sincronización incremental, bandeja Direct con importación manual/organización sin recarga, diagnóstico de espacio/pendientes y exportación de índice con recuperación comprobable. Mantener motor estable, preparar perfiles aislados por cuenta/canal con migración reversible; alcance sujeto a aprobación y pruebas.
 - [ ] 1.2.0 propuesta MultiDrive: varias letras distintas, canales privados seleccionados/creados con consentimiento, índices, cachés y colas aislados; un planificador y presupuesto API compartidos por cuenta, prioridad Plex, montaje selectivo, compatibilidad con T: existente, pruebas de reinicio, escrituras y recuperación. No se promete mayor velocidad por multiplicar canales. Modo solo lectura por equipo como protección adicional.
 - [ ] Posterior: copia entre canales con referencia nueva y confirmación previa a cualquier eliminación, perfiles de cuentas independientes opcionales y auditoría de permisos. Revisar términos API, distribución y firma del instalador.
+
+
+## 1.1.1 (aprobado, rama de desarrollo)
+- [x] Código de Direct para vídeo/póster como documento, organizador por lotes, exportación de índice, estadísticas y solo lectura.
+- [x] Incremental de nuevos mensajes con revisión completa periódica; pruebas añadidas, ejecución pendiente.
+- [ ] Eventos Telegram y reconciliación inmediata de edición/borrado, restauración de índice validada, limpieza de caché segura, importador masivo directo.
+- [ ] MultiDrive real con migración reversible de perfiles, presupuesto API compartido, canales aislados y pruebas de varios montajes; no habilitado todavía.
+- [ ] Android: TDLib, compatibilidad de índice, SAF, lectura de rangos, CI y APK sin firma; diseño en ANDROID.md. No APK generado.
+- [ ] CI de rama y validación Windows/Android antes de promover 1.1.1.

@@ -33,3 +33,6 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.1.0: importación directa limitada a vídeos de canal vinculado, nombres seguros y sin ejecución de contenido; referencia remota no equivale a SHA-256 comprobado contra original. PUT repetido requiere identidad de bytes y commit, no ACK prematuro. RC autenticado en loopback, operación de elegibilidad acotada; no se cambian sesiones, no se eliminan remotos ni caché.
+
+
+1.1.1 desarrollo: exportación de metadatos sin sesión, no subir respaldo a público. Solo lectura bloquea PUT/MOVE/MKCOL/DELETE y publicación de índice; cola conservada. Pósteres se importan como documentos, no ejecución. Sin migración ni limpieza destructiva. Android requerirá Keystore y autenticación independiente, no credenciales empaquetadas en Git.

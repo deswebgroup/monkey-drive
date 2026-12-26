@@ -35,3 +35,7 @@ Xerife TeleDisco como referencia conceptual; Google Drive, OneDrive y el Explora
 
 
 1.1.0: Telegram Direct importa vídeos enviados directamente al canal, sin recarga; mueve los archivos a Movies o Series mediante la unidad virtual. La recuperación VFS utiliza la API local de Rclone con límites y solo para resolver esperas locales. Mantiene confirmación remota y SHA-256 de cargas desde Windows. CI exitoso; funcionamiento general confirmado por el propietario. Quedan pendientes pruebas específicas de carga y sincronización en otros equipos.
+
+
+## Desarrollo 1.1.1
+La rama develop/1.1.1 prepara mejoras sin reemplazar 1.1.0. Consulta [Android](docs/ANDROID.md) para el diseño de la aplicación móvil; aún no existe APK. MultiDrive se encuentra en preparación, no habilitado. No instalar en producción hasta validar la rama.
