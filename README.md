@@ -59,3 +59,6 @@ Almacenamiento general por canal, Telegram App, carpetas libres y modos de escri
 Windows 1.1.3: promoción controlada a main autorizada por el propietario tras CI de desarrollo exitoso. Se simplifica Inicio sin retirar tarjetas de unidades. Publicación oficial pendiente de CI; actualizar clientes compatibles antes de editar estructura compartida.
 
 Android 1.1.4: identidad Windows, vínculos persistentes y firma local PowerShell incluida en artefacto Android. Mantiene mismo applicationId y solo lectura. CI y prueba real pendientes; Windows conserva 1.1.3.
+
+## Firma y distribución Android
+Consultar [registro de firma Android](docs/FIRMA_ANDROID.md) antes de generar o distribuir cualquier APK nueva. Mantener applicationId, aumentar versionCode, usar el JKS local existente y verificar la huella pública registrada. Nunca almacenar claves privadas en GitHub.
