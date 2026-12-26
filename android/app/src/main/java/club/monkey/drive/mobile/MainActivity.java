@@ -14,8 +14,8 @@ import java.util.concurrent.*;
 
 public final class MainActivity extends Activity {
  private static final int BLACK=0xff1c1d20,CARD=0xff292c32,GRAY=0xff5a606b,ORANGE=0xffff5f00,WHITE=0xfff5f5f5,MUTED=0xffbdc2ca,GREEN=0xff64d99b;
- private TelegramEngine engine;private LinearLayout page;private final ExecutorService work=Executors.newSingleThreadExecutor();private boolean busy=false;private String notice="",path="";private long selected=0;private String renderedState="";
- @Override public void onCreate(Bundle saved){super.onCreate(saved);engine=TelegramEngine.get(this);engine.listener=()->runOnUiThread(()->{if(!isFinishing()&&(!engine.state().equals(renderedState)||engine.ready()&&!busy))render();});render();run("Recuperando sesión…",()->engine.restore());}
+ private TelegramEngine engine;private LinearLayout page;private final ExecutorService work=Executors.newSingleThreadExecutor();private boolean busy=false;private String notice="",path="";private long selected=0;private String renderedState="",renderedError="";
+ @Override public void onCreate(Bundle saved){super.onCreate(saved);engine=TelegramEngine.get(this);engine.listener=()->runOnUiThread(()->{if(!isFinishing()&&(!engine.state().equals(renderedState)||!engine.error().equals(renderedError)||engine.ready()&&!busy))render();});render();run("Recuperando sesión…",()->engine.restore());}
  @Override protected void onDestroy(){engine.listener=()->{};work.shutdown();super.onDestroy();}
  private int dp(int n){return (int)(getResources().getDisplayMetrics().density*n+.5f);}
  private TextView text(String s,int sp,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(sp);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
  interface Task{void run()throws Exception;}
  private void run(String label,Task task){if(busy)return;busy=true;notice=label;render();work.execute(()->{String msg="";try{task.run();}catch(Exception e){msg=e instanceof java.io.IOException?e.getMessage():"No se pudo completar la operación. Revisa configuración y conexión.";}String result=msg;runOnUiThread(()->{if(isFinishing())return;busy=false;notice=result;render();});});}
  private void render(){
-  renderedState=engine.state();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BLACK);page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(20),dp(18),dp(20),dp(32));scroll.addView(page);setContentView(scroll);
+  renderedState=engine.state();renderedError=engine.error();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BLACK);page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setPadding(dp(20),dp(18),dp(20),dp(32));scroll.addView(page);scroll.setOnApplyWindowInsetsListener((v,insets)->{page.setPadding(dp(20)+insets.getSystemWindowInsetLeft(),dp(18)+insets.getSystemWindowInsetTop(),dp(20)+insets.getSystemWindowInsetRight(),dp(32)+insets.getSystemWindowInsetBottom());return insets;});setContentView(scroll);scroll.requestApplyInsets();
   add(page,text("MONKEY DRIVE",25,ORANGE,true));add(page,text("DESWEBGROUP  /  BIBLIOTECA MULTIMEDIA",11,MUTED,true));
   if(!notice.isEmpty())add(page,text(notice,14,MUTED,false));if(!engine.error().isEmpty())add(page,text(engine.error(),14,0xffffa894,false));
   if(!engine.ready()){auth();return;}

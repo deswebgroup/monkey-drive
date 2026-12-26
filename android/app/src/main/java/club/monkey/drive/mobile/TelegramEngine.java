@@ -36,7 +36,7 @@ final class TelegramEngine {
  Unit unit(long id){return ready()?units.get(id):null;}
  synchronized void restore()throws Exception{if(client!=null)return;JSONObject saved=vault.load();if(saved!=null)start(saved);}
  synchronized void configure(int id,String hash)throws Exception{if(client!=null)throw new IOException("Ya existe una sesión");start(vault.create(id,hash));}
- private void start(JSONObject data){credentials=data;Client.execute(new TdApi.SetLogVerbosityLevel(0));client=Client.create(this::update,e->{error="Error de sesión TDLib";changed();},e->{error="Error de conexión TDLib";changed();});}
+ private void start(JSONObject data)throws Exception{credentials=data;Client.execute(new TdApi.SetLogVerbosityLevel(0));client=Client.create(this::update,e->{error="Error de sesión TDLib";changed();},e->{error="Error de conexión TDLib";changed();});}
  private void update(TdApi.Object o){
   if(!(o instanceof TdApi.UpdateAuthorizationState))return;
   auth=((TdApi.UpdateAuthorizationState)o).authorizationState;error="";
