@@ -96,3 +96,6 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 - [x] CI Android 51958262132 exitoso; APK debug y release sin firma disponibles como artefacto de desarrollo.
 - [ ] CI Windows MultiDrive 51958520550 y validación real de ambas plataformas antes de promoción.
+
+- [x] CI Windows 1.1.1 de desarrollo 51958520550 exitoso. Propietario autoriza publicación mediante actualizador integrado.
+- [ ] Confirmar CI de main, release y detección por actualizador; validación en Windows y Android real pendiente.

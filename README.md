@@ -44,3 +44,6 @@ La rama develop/1.1.1 prepara mejoras sin reemplazar 1.1.0. Consulta [Android](d
 Android 1.1.1: primer cliente nativo de solo lectura en android/ y CI separado. CI Android exitoso y APK generada; no considerar funcional en producción hasta completar las pruebas en un teléfono. Credenciales introducidas localmente, sin secretos de GitHub. MultiDrive de escritorio en fase 1, pendiente de CI y prueba real.
 
 MultiDrive de desarrollo: hasta cuatro canales adicionales de solo lectura, selección explícita y creación de canal privado, letras distintas, montaje manual. El principal conserva lectura/escritura y perfil existente. No publicar hasta probar múltiples montajes Windows.
+
+### Distribución 1.1.1
+El propietario autoriza la promoción a main para publicación controlada de Windows mediante GitHub Releases y el actualizador integrado. CI de desarrollo exitoso; CI de publicación y validación real pendientes. Se conserva 1.1.0 como respaldo. Android sigue como artefacto de desarrollo separado, sin auditoría binaria completada.
