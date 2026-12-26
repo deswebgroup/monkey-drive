@@ -125,3 +125,6 @@ Android 1.1.4: LinkedUnits almacena ID/título por cuenta autenticada mediante V
 
 
 Windows 1.1.4: módulo plex-engine.cjs coordina recuperación y tiempos de lectura, pool compartido prioriza reproducción respecto a verificación, lote adaptativo usa lectores globales y cooldown. Caché independiente por unidad, consumidores cancelables sin cancelar otros lectores. Conservación de VFS existente y prioridad de reproducción frente a sync incremental automático. Ver PLEX_ENGINE.md.
+
+
+Windows 1.1.5: Ajustes separa Cerrar sesión de Telegram (desmontaje seguro, revocación de autorización actual, eliminación de session.dpapi) de Salir de Monkey Drive (conserva sesión). Bloquea desvinculación con operaciones activas o VFS pendiente; conserva perfiles, archivos y temporales. Android y Monkey Plex Engine sin cambios. CI y validación Windows pendientes.

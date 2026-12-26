@@ -64,3 +64,6 @@ Android 1.1.4: identidad Windows, vínculos persistentes y firma local PowerShel
 Consultar [registro de firma Android](docs/FIRMA_ANDROID.md) antes de generar o distribuir cualquier APK nueva. Mantener applicationId, aumentar versionCode, usar el JKS local existente y verificar la huella pública registrada. Nunca almacenar claves privadas en GitHub.
 
 Windows 1.1.4 — Monkey Plex Engine: lectura adaptativa, recuperación temporal y caché para Plex. Ver [guía técnica](docs/PLEX_ENGINE.md). No altera formatos, bibliotecas ni Android. CI oficial y validación real pendientes.
+
+
+Windows 1.1.5: Ajustes separa Cerrar sesión de Telegram (desmontaje seguro, revocación de autorización actual, eliminación de session.dpapi) de Salir de Monkey Drive (conserva sesión). Bloquea desvinculación con operaciones activas o VFS pendiente; conserva perfiles, archivos y temporales. Android y Monkey Plex Engine sin cambios. CI y validación Windows pendientes.

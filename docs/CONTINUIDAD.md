@@ -156,3 +156,6 @@ Android 1.1.4: propietario pide logo Windows idéntico, interfaz coherente, unid
 
 
 Windows 1.1.4 Monkey Plex Engine: autorizado por propietario tras incidentes de lectura 1.1.3. Revisados 22 eventos y presupuesto incompatible de 12 s frente a FLOOD_WAIT 13 s. Se implementa recuperación coordinada, prioridad de lectura, caché RAM 64 MiB/unidad y retención VFS 12 h, sincronización incremental diferida y métricas básicas. No se modifican códecs ni contenido. Ver [PLEX_ENGINE.md](PLEX_ENGINE.md). CI oficial y validación real pendientes; Android 1.1.4 intacto.
+
+
+Windows 1.1.5: Ajustes separa Cerrar sesión de Telegram (desmontaje seguro, revocación de autorización actual, eliminación de session.dpapi) de Salir de Monkey Drive (conserva sesión). Bloquea desvinculación con operaciones activas o VFS pendiente; conserva perfiles, archivos y temporales. Android y Monkey Plex Engine sin cambios. CI y validación Windows pendientes.
