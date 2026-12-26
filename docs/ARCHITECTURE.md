@@ -94,3 +94,6 @@ Evidencia de campo: FLOOD_WAIT / RPC 420 y abortos en GET. ReadCooldown comparte
 
 ### Incidencia abierta: alimentación del pipeline desde Rclone
 La concurrencia de Rclone (--transfers=5) no garantiza tres envíos Telegram si los trabajos no entran a WebDAV. PUT mantiene la posición hasta el commit remoto; la admisión depende de pausa, exclusión por ruta/metadatos, capacidad y disco. La interfaz actual pierde expiry/tries/delay del VFS y no distingue todos los motivos de rechazo. Se requiere instrumentar estas fronteras y evaluar la programación con backlog elegible antes de cambiar semántica de ACK. No se debe confirmar un archivo como remoto por haberlo recibido en disco ni incrementar solicitudes para eludir FLOOD_WAIT.
+
+
+1.0.9: MAX_WRITES=8 separa posiciones de PUT de MAX_JOBS=5 (3 envíos, 2 verificaciones). El PUT conserva ACK posterior a commit remoto, espera capacidad tras persistencia local, comparte promesa con planificador y libera reserva de recepción; no se cambia semántica de durabilidad ni se fuerza expiry VFS. ReadCooldown interactive reintenta bloque con presupuesto de espera de 12 s, recuperación 2/4 solicitudes antes de volver al máximo; el plazo HTTP existente sigue acotado. GET distingue espera conocida y fallo, abortos normales y respuesta iniciada. No cambia formato ni comprobación SHA-256.

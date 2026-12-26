@@ -10,6 +10,8 @@ function floodSeconds(e){
 class ReadCooldown{
  constructor(now=Date.now){this.now=now;this.until=0;}
  observe(e){const seconds=floodSeconds(e);if(seconds!==null)this.until=Math.max(this.until,this.now()+seconds*1000);return seconds;}
+ concurrency(max){const elapsed=this.now()-this.until;return this.until>0&&elapsed<10000?Math.min(max,2):this.until>0&&elapsed<20000?Math.min(max,4):max;}
+ async interactive(fn,signal,{budget=12000,sleep=ms=>wait(ms,undefined,{signal})}={}){const end=this.now()+budget;for(let attempt=0;;attempt++){signal?.throwIfAborted();try{this.check();return await fn();}catch(e){signal?.throwIfAborted();const seconds=floodSeconds(e);if(seconds===null)throw e;if(e.cooldownGate!==this){this.observe(e);e.cooldownGate=this;}if(attempt>=3||this.until>end)throw e;await this.wait(signal,()=>{},sleep);}}}
  check(){const seconds=Math.ceil((this.until-this.now())/1000);if(seconds>0){const e=Error('FLOOD_WAIT_'+seconds);e.code='FLOOD_WAIT';e.seconds=seconds;e.cooldownGate=this;throw e;}}
  async wait(signal,onWait=()=>{},sleep=ms=>wait(ms,undefined,{signal})){while(this.until>this.now()){signal?.throwIfAborted();onWait(this.until);await sleep(Math.min(this.until-this.now(),1000));}signal?.throwIfAborted();}
 }

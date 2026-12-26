@@ -1,7 +1,7 @@
 'use strict';
 const {setTimeout:wait}=require('node:timers/promises');
 const {floodSeconds}=require('./read-cooldown.cjs');
-const UPLOADS=3,VERIFICATIONS=2,MAX_JOBS=UPLOADS+VERIFICATIONS,MAX_RETRIES=4;
+const UPLOADS=3,VERIFICATIONS=2,MAX_JOBS=UPLOADS+VERIFICATIONS,MAX_WRITES=MAX_JOBS+3,MAX_RETRIES=4;
 class StagePool{
  constructor(max){this.max=max;this.active=0;this.waiting=[];}
  async run(fn,signal){
@@ -33,4 +33,4 @@ async function retryBlock(fn,signal,{sleep=ms=>wait(ms,undefined,{signal})}={}){
   try{return await fn();}catch(e){signal?.throwIfAborted();if(attempt>=2||!transientCode(e)||floodSeconds(e)!==null||transientCode(e)==='UPLOAD_UNCERTAIN')throw e;await sleep(500*2**attempt);}
  }
 }
-module.exports={StagePool,UPLOADS,VERIFICATIONS,MAX_JOBS,MAX_RETRIES,transientCode,retryDelay,retryBlock};
+module.exports={StagePool,UPLOADS,VERIFICATIONS,MAX_JOBS,MAX_WRITES,MAX_RETRIES,transientCode,retryDelay,retryBlock};

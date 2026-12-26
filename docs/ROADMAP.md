@@ -56,3 +56,9 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [ ] Exponer elegibilidad, intentos y demora VFS, ocupación de recepción/transferencias/verificaciones, espacio y razones de rechazo WebDAV; distinguir espera local, API y recuperación.
 - [ ] Reproducir caso de 32 pendientes con verificación lenta y comprobar que las tres posiciones de envío pueden mantenerse ocupadas cuando hay archivos elegibles y no hay pausa ni falta de recursos.
 - [ ] Validar recuperación de 409/503/507 y evitar duplicados o bloqueos de PUT; conservar comprobantes y confirmación durable; probar en Windows y Lenovo con Plex.
+
+
+## 1.0.9
+- [x] Margen de recepción y preparación durable, unión de trabajo PUT/planificador, diagnóstico de admisión y VFS.
+- [x] Reintento de bloque ante pausa breve, clasificación FLOOD_WAIT y cancelación normal.
+- [ ] CI y prueba de 32 pendientes en Windows, medición de tiempos elegibles, caudal, memoria/disco y reproducción Plex simultánea. Validar pausas largas y recuperación desde Lenovo.

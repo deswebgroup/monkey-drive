@@ -27,3 +27,6 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.0.8: el tutorial no incluye credenciales reales. La apertura del portal utiliza una acción IPC sin parámetros de URL, con destino HTTPS fijo y validación de origen existente. Se mantiene CSP y bloqueo de navegación externa en la ventana Electron.
+
+
+1.0.9: margen de recepción limitado a ocho PUT, reserva de disco y fsync previos al manifiesto; no confirma escritura antes de verificar e indexar. No adelanta esperas de VFS o Telegram, no usa sesiones alternativas. Diagnóstico conserva códigos permitidos, no secretos ni datos crudos.
