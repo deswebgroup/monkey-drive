@@ -3,16 +3,31 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const {StagePool,retryDelay,retryBlock,MAX_JOBS}=require('../src/storage/transfer-policy.cjs');
 const {Queue}=require('../src/storage/queue.cjs');
 const sha=createHash('sha256').update('hello').digest('hex');
-const delay=ms=>new Promise(r=>setTimeout(r,ms));
+function gate(){let open;const promise=new Promise(resolve=>{open=resolve;});return {promise,open};}
 test('tres envíos y dos verificaciones se solapan, sin confirmar anticipadamente',async t=>{
  const spool=await fs.mkdtemp(path.join(os.tmpdir(),'monkey-pipe-'));t.after(()=>fs.rm(spool,{recursive:true,force:true}));
- let uploads=0,verifications=0,maxUploads=0,maxVerify=0,overlap=false,stored=0;const seen=new Set(),verified=new Set();
- let releaseVerify;const verifyGate=new Promise(r=>releaseVerify=r);
- let reached;const ready=new Promise(r=>reached=r);
- const storage={spool,tree:{get:()=>undefined,put:async(p,e)=>{assert.ok(verified.has(e.parts[0].id));stored++;}},uploadFile:async(_f,_g,_n,c)=>{uploads++;maxUploads=Math.max(maxUploads,uploads);if(verifications)overlap=true;const id=seen.size+1;seen.add(id);await delay(10);await c.save([{id,size:5}]);uploads--;return {size:5,sha256:sha,parts:[{id,size:5}]}},verifyFile:async e=>{verifications++;maxVerify=Math.max(maxVerify,verifications);if(uploads)overlap=true;if(verifications===2)reached();await verifyGate;verified.add(e.parts[0].id);verifications--;},publishPath:async()=>{}};
+ let uploads=0,verifications=0,maxUploads=0,maxVerify=0,stored=0;const seen=new Set(),verified=new Set();
+ const firstThree=gate(),releaseFirst=gate(),overlap=gate(),releaseNext=gate(),releaseVerify=gate();
+ function observe(){if(uploads===3&&seen.size===3)firstThree.open();if(seen.size===MAX_JOBS&&uploads===2&&verifications===2)overlap.open();}
+ const storage={spool,tree:{get:()=>undefined,put:async(p,e)=>{assert.ok(verified.has(e.parts[0].id));stored++;}},
+  uploadFile:async(_f,_g,_n,c)=>{const id=seen.size+1;seen.add(id);uploads++;maxUploads=Math.max(maxUploads,uploads);observe();try{await (id<=3?releaseFirst.promise:releaseNext.promise);await c.save([{id,size:5}]);return {size:5,sha256:sha,parts:[{id,size:5}]};}finally{uploads--;observe();}},
+  verifyFile:async e=>{verifications++;maxVerify=Math.max(maxVerify,verifications);observe();try{await releaseVerify.promise;verified.add(e.parts[0].id);}finally{verifications--;observe();}},publishPath:async()=>{}};
  const q=await new Queue(storage).load(),jobs=[];
  for(let i=0;i<MAX_JOBS;i++){const j=await q.add(randomUUID(),'Series/a'+i+'.mkv',5);await fs.writeFile(q.file(j),'hello');jobs.push(j);}
- const work=Promise.all(jobs.map(j=>q.run(j)));try{await ready;assert.equal(stored,0);assert.equal(maxUploads,3);assert.equal(maxVerify,2);assert.ok(overlap);assert.equal(await fs.readFile(q.file(jobs[0]),'utf8'),'hello');}finally{releaseVerify();}await work;assert.equal(stored,5);assert.equal(q.jobs.length,0);
+ const tasks=jobs.map(j=>q.run(j));const settled=Promise.allSettled(tasks);
+ const early=Promise.all(tasks).then(()=>{throw Error('Los trabajos terminaron antes de abrir las barreras');});
+ // Explicit barriers, rather than 10 ms sleeps, make the assertions independent of filesystem timing.
+ let timer;const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('No se alcanzó la concurrencia esperada')),15000);});
+ try{
+  await Promise.race([firstThree.promise,early,deadline]);assert.equal(uploads,3);assert.equal(stored,0);
+  releaseFirst.open();
+  await Promise.race([overlap.promise,early,deadline]);assert.equal(uploads,2);assert.equal(verifications,2);assert.equal(maxUploads,3);assert.equal(maxVerify,2);assert.equal(stored,0);
+  assert.equal(await fs.readFile(q.file(jobs[0]),'utf8'),'hello');
+ }finally{
+  clearTimeout(timer);releaseFirst.open();releaseNext.open();releaseVerify.open();await settled;
+ }
+ const results=await settled;for(const r of results){if(r.status==='rejected')throw r.reason;assert.equal(r.value,true);}
+ assert.equal(stored,MAX_JOBS);assert.equal(q.jobs.length,0);assert.equal(maxUploads,3);assert.equal(maxVerify,2);
 });
 test('reintento de bloque transitorio conserva operación y no reintenta rechazo permanente',async()=>{let n=0;assert.equal(await retryBlock(async()=>{if(++n<3)throw Object.assign(Error('red'),{code:'ECONNRESET'});return true;},undefined,{sleep:async()=>{}}),true);assert.equal(n,3);assert.equal(retryDelay(Error('FLOOD_WAIT_60'),0),60000);assert.equal(retryDelay(Error('REMOTE_HASH_MISMATCH'),0),null);assert.equal(retryDelay(Error('TIMEOUT'),4),null);});
 test('cancelar una posición en espera no ejecuta su tarea',async()=>{const pool=new StagePool(1);let release;const running=pool.run(()=>new Promise(r=>release=r));const c=new AbortController();const queued=pool.run(()=>assert.fail('cancelado'),c.signal);c.abort();await assert.rejects(queued,{name:'AbortError'});release();await running;assert.equal(pool.active,0);});
