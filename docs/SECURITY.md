@@ -38,3 +38,5 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 1.1.1 desarrollo: exportación de metadatos sin sesión, no subir respaldo a público. Solo lectura bloquea PUT/MOVE/MKCOL/DELETE y publicación de índice; cola conservada. Pósteres se importan como documentos, no ejecución. Sin migración ni limpieza destructiva. Android requerirá Keystore y autenticación independiente, no credenciales empaquetadas en Git.
 
 Importador: no sigue enlaces simbólicos, rechaza selección en unidad virtual, valida nombres y destinos, no sobrescribe ni corta originales; reserva de disco y persistencia antes de cola. No almacena rutas fuente en manifiestos.
+
+Android inicial: app sin backup, tráfico claro deshabilitado, vault AES-GCM con clave Android Keystore, TDLib base cifrada, proveedor protegido por MANAGE_DOCUMENTS y URI grants, solo lectura. APK sin firma en CI de desarrollo. AAR TDLib comunitaria fijada a 0.1.1; requiere auditoría de procedencia, SBOM y verificación binaria antes de producción. No usar cuenta de producción para el primer piloto; no introducir secretos en Git.

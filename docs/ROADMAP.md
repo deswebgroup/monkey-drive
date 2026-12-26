@@ -86,3 +86,7 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [ ] CI de rama y validación Windows/Android antes de promover 1.1.1.
 
 - [x] Primera implementación de importador nativo de medios por carpeta/archivos; pendiente probar Windows, lote grande y cancelación/avance durante preparación.
+
+- [x] Código inicial Android, interfaz, autenticación, índice compatible, SAF solo lectura y CI.
+- [ ] Validar compilación APK, revisar dependencia binaria, autenticar cuenta de prueba, comparar índice Windows/Android, reproducir y buscar rangos de vídeos segmentados, comprobar compatibilidad de reproductores y política de caché.
+- [ ] Persistencia de raíces, QR, sincronización incremental móvil, escritura y carga móvil, MultiDrive Windows.

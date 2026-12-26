@@ -1,0 +1,8 @@
+<resources>
+ <style name="MonkeyTheme" parent="android:style/Theme.Material.NoActionBar">
+  <item name="android:fontFamily">sans</item><item name="android:windowLightStatusBar">false</item>
+  <item name="android:statusBarColor">#1C1D20</item><item name="android:navigationBarColor">#1C1D20</item>
+  <item name="android:windowBackground">#1C1D20</item><item name="android:colorAccent">#FF5F00</item>
+  <item name="android:windowActionModeOverlay">true</item>
+ </style>
+</resources>

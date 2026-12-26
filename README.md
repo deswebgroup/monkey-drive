@@ -39,3 +39,6 @@ Xerife TeleDisco como referencia conceptual; Google Drive, OneDrive y el Explora
 
 ## Desarrollo 1.1.1
 La rama develop/1.1.1 prepara mejoras sin reemplazar 1.1.0. Consulta [Android](docs/ANDROID.md) para el diseño de la aplicación móvil; aún no existe APK. MultiDrive se encuentra en preparación, no habilitado. No instalar en producción hasta validar la rama.
+
+
+Android 1.1.1: primer cliente nativo de solo lectura en android/ y CI separado. Código en desarrollo; no considerar APK funcional hasta superar compilación y pruebas en un teléfono. Credenciales introducidas localmente, sin secretos de GitHub. MultiDrive de escritorio continúa pendiente.

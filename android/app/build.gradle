@@ -1,0 +1,20 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'club.monkey.drive.mobile'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'club.monkey.drive.mobile'
+        minSdk 26
+        targetSdk 35
+        versionCode 111
+        versionName '1.1.1'
+        ndk { abiFilters 'arm64-v8a', 'x86_64' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    buildTypes { release { minifyEnabled false } }
+}
+dependencies {
+    implementation 'io.github.tdlib-android:core:0.1.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
