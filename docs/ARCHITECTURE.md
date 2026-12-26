@@ -85,3 +85,8 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.8: ajustes de presentación sin cambios en transferencia, reproducción ni almacenamiento. mountView deriva etiqueta y disponibilidad del estado real comunicado por IPC; conserva los manejadores existentes de montaje/desmontaje. Portal Telegram mediante acción IPC de destino fijo https://my.telegram.org/.
+
+
+### Incidencia abierta: espera de Telegram y lecturas WebDAV (1.0.8)
+
+Evidencia de campo: FLOOD_WAIT / RPC 420 y abortos en GET. ReadCooldown comparte el plazo en memoria y evita nuevas solicitudes protegidas antes de tiempo; un GET interactivo puede propagar la excepción, a diferencia de la verificación que espera y retoma. El catch exterior de WebDAV registra HTTP 502 incluso si se cerró la respuesta después de comenzar a transmitir. Se requiere coordinar las esperas con los plazos de Rclone/WebDAV y priorizar rangos interactivos sin evadir límites. Una espera superior al presupuesto seguro de la solicitud debe comunicarse como indisponibilidad temporal antes de enviar cabeceras; si ya se enviaron, preservar semántica HTTP y recuperar por rango. No se implementa todavía. El diagnóstico debe reconocer la clase FloodWaitError, separar abortos de errores RPC y correlacionar eventos entre capas.

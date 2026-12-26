@@ -37,4 +37,15 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 ## 1.0.7
 - [x] Estados reales de escritura y constancia de integridad persistente.
-- [ ] CI, recuperar 16 pendientes, validar S01E11/E12 y temporada completa desde Lenovo.
+- [x] CI definitivo 1.0.7 exitoso; usuario reporta 14 archivos cargados más rápido y estados separados.
+- [ ] Confirmar recuperación de todos los pendientes, S01E11/E12 y temporada completa desde Lenovo.
+
+
+## 1.0.8 y siguiente revisión de estabilidad
+- [x] Cabeceras compactas, botón contextual de unidad y guía Telegram.
+- [x] CI 1.0.8 exitoso e instalador publicado (51902117706).
+- [x] Analizar informe de campo de 113 eventos y documentar hallazgos.
+- [ ] Normalizar FloodWaitError (RPC 420), separar códigos de cancelación y RPC, correlacionar registros por operación.
+- [ ] Gestionar espera de lectura con presupuesto acotado, cancelación y reanudación por rango; tratar pausas temporales sin cascada de 502.
+- [ ] Adaptar concurrencia de lectura/verificación a respuestas del servidor, sin cambiar sesiones ni evadir pausas.
+- [ ] Pruebas con FLOOD_WAIT de 2–10 s y pausas más largas, abortos normales, rangos parciales y verificación simultánea; verificar integridad y rendimiento real con Plex y Lenovo.

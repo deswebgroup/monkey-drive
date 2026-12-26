@@ -2,7 +2,7 @@
 
 Aplicación Windows x64 de DESWEBGROUP para acceder a archivos autorizados almacenados en un canal privado de Telegram mediante una unidad virtual configurable. Diseñada para escritorio, con lectura bajo demanda y compatibilidad de prueba con Plex.
 
-**Estado: versión 1.0.8 para piloto público controlado.** El usuario confirmó reproducción rápida en Plex desde la unidad T: en Alpha 19. La versión 1.0 conserva ese motor; su nueva interfaz requiere pruebas reales antes de considerarla estable.
+**Estado: versión 1.0.8 para piloto público controlado.** El usuario confirmó reproducción rápida en Plex desde la unidad T: en Alpha 19. La versión 1.0 conserva ese motor. El CI de 1.0.8 terminó correctamente y el instalador está publicado; el usuario reportó mejor rendimiento de las transferencias en 1.0.7. Continúa el piloto: queda por validar la estabilidad de lectura simultánea durante pausas FLOOD_WAIT de Telegram. Consulta Continuidad y Roadmap.
 
 ## Instalación
 1. Descarga el instalador Windows desde [Releases](https://github.com/deswebgroup/monkey-drive/releases). Comprueba la versión y SHA-256. El instalador no tiene firma digital.
