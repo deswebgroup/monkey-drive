@@ -68,3 +68,10 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [x] Telegram Direct, importación de vídeos y movimiento sin recarga.
 - [x] Recuperación VFS acotada y unión de PUT repetidos.
 - [ ] CI, pruebas reales de 32 archivos, diagnóstico de motivos VFS restantes y sincronización desde segundo equipo. Validar vídeos enviados desde móvil como documento y multimedia, colisiones, movimientos y reproducción Plex.
+
+
+### Estado de producción y propuestas de evolución (26/12/2026)
+- [x] CI y release 1.1.0; propietario adopta 1.1.0 en producción y reporta funcionamiento correcto.
+- [ ] 1.1.1 propuesta: sincronización incremental, bandeja Direct con importación manual/organización sin recarga, diagnóstico de espacio/pendientes y exportación de índice con recuperación comprobable. Mantener motor estable, preparar perfiles aislados por cuenta/canal con migración reversible; alcance sujeto a aprobación y pruebas.
+- [ ] 1.2.0 propuesta MultiDrive: varias letras distintas, canales privados seleccionados/creados con consentimiento, índices, cachés y colas aislados; un planificador y presupuesto API compartidos por cuenta, prioridad Plex, montaje selectivo, compatibilidad con T: existente, pruebas de reinicio, escrituras y recuperación. No se promete mayor velocidad por multiplicar canales. Modo solo lectura por equipo como protección adicional.
+- [ ] Posterior: copia entre canales con referencia nueva y confirmación previa a cualquier eliminación, perfiles de cuentas independientes opcionales y auditoría de permisos. Revisar términos API, distribución y firma del instalador.
