@@ -16,3 +16,7 @@ El CI prepara Rclone y WinFsp de versiones fijas, verifica hashes y firma MSI, e
 
 ## Corrección Alpha 3
 Rclone incluido con COPYING oficial; WinFsp no se redistribuye: el instalador pide autorización, descarga MSI oficial fijado y comprueba SHA256 y firma antes de ejecutarlo con elevación. Requiere Internet y puede requerir reinicio. Icono generado a partir del logo oficial del usuario. Actualizar con el mismo usuario y alcance de instalación. No borrar datos de aplicación.
+
+
+## Alpha 19: configuración de inicio rápido
+El build acepta TELEGRAM_API_ID y TELEGRAM_API_HASH mediante secretos de Actions; si no se configuran, el instalador conserva alta manual. También se puede configurar el archivo privado telegram-app.json en el directorio local de datos (Electron userData/local), formato JSON [ID, HASH], fuera de Git, o variables de entorno. El build con valores los incluye en el paquete y son extraíbles. No publicar el instalador configurado con credenciales privadas sin evaluar ese riesgo. No se requiere copiar sesión del PC anterior: autenticar cada equipo mediante QR.

@@ -10,15 +10,24 @@ const {ReadPool,orderedRange,BLOCK}=require('./parallel-read.cjs');
 const {documentOf,checkedDocument,missingNodes}=require('./document-check.cjs');
 const {remoteBlock}=require('./remote-block.cjs');
 const {deadline,authoritative}=require('./channel-sync.cjs');
-const {encode}=require('./path-journal.cjs');
+const {encode,records}=require('./path-journal.cjs');
+const {encodeCheckpoint,latestCheckpoint}=require('./checkpoint.cjs');
 const {BlockCache,diskSpace,canStage}=require('./policy.cjs');
 class TelegramStorage{
- constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.activeUploads=0;this.uploadPool=new ReadPool(12);this.transfers=new Map();this.transfer=null;this.inventory=null;this.downloads=0;this.downBytes=0;this.downSamples=[];this.readPool=new ReadPool(12);this.premium=false;this.limit=segmentLimit(false);this.blockCache=new BlockCache();this.lastRead=0;this.lastError='';this.syncState={state:'pendiente'};this.documents=new Map();this.operations=[];}
+ constructor(client,peer,catalog){this.client=client;this.peer=peer;this.catalog=catalog;this.activeUploads=0;this.uploadPool=new ReadPool(12);this.transfers=new Map();this.transfer=null;this.inventory=null;this.checkpointState={state:'pendiente'};this.downloads=0;this.downBytes=0;this.downSamples=[];this.readPool=new ReadPool(12);this.premium=false;this.limit=segmentLimit(false);this.blockCache=new BlockCache();this.lastRead=0;this.lastError='';this.syncState={state:'pendiente'};this.documents=new Map();this.operations=[];}
  get busy(){return this.activeUploads>0;}
  async publishPath(record){for(const message of encode(record)){const sent=await this.client.sendMessage(this.peer,{message,parseMode:undefined,silent:true});if(!sent?.id)throw Error('Índice remoto no confirmado');}}
  async verifyFile(entry,signal){const h=createHash('sha256');let bytes=0;for await(const b of this.read(entry,0,entry.size-1,signal)){h.update(b);bytes+=b.length;}if(bytes!==entry.size||h.digest('hex')!==entry.sha256)throw Error('Verificación remota fallida');}
  static async create(client){const result=await client.invoke(new Api.channels.CreateChannel({title:'Monkey Drive',about:'Almacenamiento privado de Monkey Drive',broadcast:true}));const channel=result.chats.find(c=>c instanceof Api.Channel);if(!channel)throw Error('No se pudo crear canal');return channel.id.toString();}
- snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?(transfer.instantMbps??transfer.mbps):0;}const transfers=[...this.transfers.values()].map(t=>({...t,mbps:t.state==='subiendo'&&now-t.updated<5000?(t.instantMbps??t.mbps):0}));return {transfers,inventory:this.inventory,cacheBytes:this.blockCache.bytes,cacheHits:this.blockCache.hits,priority:this.downloads>0||now-this.lastRead<15000,lastError:this.lastError,premium:this.premium,segmentLimit:this.limit,transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads,readWorkers:this.readPool.active,readWaiting:this.readPool.waiting.length,sync:this.syncState,operations:this.operations.slice(-12)};}
+ snapshot(){const now=Date.now();this.downSamples=this.downSamples.filter(x=>now-x.t<5000);const transfer=this.transfer?{...this.transfer}:null;if(transfer){transfer.mbps=transfer.state==='subiendo'&&now-transfer.updated<5000?(transfer.instantMbps??transfer.mbps):0;}const transfers=[...this.transfers.values()].map(t=>({...t,mbps:t.state==='subiendo'&&now-t.updated<5000?(t.instantMbps??t.mbps):0}));return {transfers,inventory:this.inventory,checkpoint:this.checkpointState,cacheBytes:this.blockCache.bytes,cacheHits:this.blockCache.hits,priority:this.downloads>0||now-this.lastRead<15000,lastError:this.lastError,premium:this.premium,segmentLimit:this.limit,transfer,downloadMbps:this.downSamples.reduce((a,x)=>a+x.n,0)*8/5000000,downloads:this.downloads,readWorkers:this.readPool.active,readWaiting:this.readPool.waiting.length,sync:this.syncState,operations:this.operations.slice(-12)};}
+ async compactIndex(nodes,messages){
+ const previous=latestCheckpoint(messages),cutoff=messages.reduce((max,m)=>Math.max(max,m.id||0),0);const count=records(messages.filter(m=>m.id>(previous?.cutoff||0))).length;
+ if(count<30||this.queue.jobs.some(j=>!['cancelado','completado'].includes(j.state))||this.busy||this.queue.running)return;
+ try{this.checkpointState={state:'creando'};const value={cutoff,nodes};const parts=encodeCheckpoint(value);const ids=[];for(const message of parts){const sent=await this.client.sendMessage(this.peer,{message,parseMode:undefined,silent:true});if(!sent?.id)throw Error('Checkpoint no confirmado');ids.push(sent.id);}
+ const remote=[];for(let i=0;i<ids.length;i+=100)remote.push(...await this.client.getMessages(this.peer,{ids:ids.slice(i,i+100)}));const verified=latestCheckpoint(remote);if(!verified||verified.cutoff!==cutoff||JSON.stringify(verified.nodes)!==JSON.stringify(nodes))throw Error('Checkpoint no verificado');
+ const backup=path.join(path.dirname(this.tree.file),'checkpoint-backup.json'),tmp=backup+'.'+randomBytes(8).toString('hex');try{const f=await fs.open(tmp,'wx');try{await f.writeFile(JSON.stringify(value));await f.sync();}finally{await f.close();}await fs.rename(tmp,backup);}finally{await fs.rm(tmp,{force:true});}this.checkpointState={state:'verificado',at:Date.now(),records:count};
+ }catch{this.checkpointState={state:'error'};} // Alpha: never delete original journal automatically before cross-device validation.
+ }
  async syncChannel(){
  if(this.syncState.state==='sincronizando'||this.busy||this.queue.running)return false;
  this.syncState={...this.syncState,state:'sincronizando'};
@@ -26,7 +35,7 @@ class TelegramStorage{
  const before=this.tree.nodes;const messages=[];
  for await(const msg of this.client.iterMessages(this.peer,{})){messages.push(msg);}
  if(this.busy||this.queue.running)throw Error('SYNC_BUSY');
- let result;await this.tree.change(nodes=>{if(nodes!==before||this.busy||this.queue.running)throw Error('SYNC_CONCURRENT');result=authoritative(nodes,messages,this.queue.jobs);return result.nodes;});
+ let result;await this.tree.change(async nodes=>{if(nodes!==before||this.busy||this.queue.running)throw Error('SYNC_CONCURRENT');result=authoritative(nodes,messages,this.queue.jobs);await this.compactIndex(result.nodes,messages);return result.nodes;});
  this.inventory={documents:messages.filter(m=>documentOf(m)).length,bytes:messages.reduce((sum,m)=>sum+(Number(documentOf(m)?.size)||0),0),at:Date.now()};this.documents.clear();this.syncState={state:'completado',added:result.added,removed:result.removed,scanned:messages.length,skipped:result.skipped,at:Date.now()};return true;
  }catch{this.syncState={...this.syncState,state:'error'};this.lastError='No se pudo sincronizar el canal; índice local conservado.';return false;}
  }

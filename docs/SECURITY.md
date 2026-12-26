@@ -5,3 +5,6 @@ Actualizador Alpha 6: sin tokens, solo repositorio fijo, HTTPS, digest de GitHub
 
 
 Alpha 18: no borrar manualmente caché ni staging. La confirmación de un trabajo requiere lectura remota y hash SHA-256; Rclone puede aceptar la escritura local antes de subirla, por lo que no se debe cortar el único original. El registro de rutas se guarda en el mismo canal privado y no modifica los documentos. No utilizar varios escritores concurrentes desde equipos distintos. Los registros con hash incorrecto o conflicto detienen la reconciliación.
+
+
+Alpha 19: no guardar API ID/hash en Git. Configuración opcional en build mediante TELEGRAM_API_ID / TELEGRAM_API_HASH, o archivo privado local telegram-app.json; cada sesión sigue protegida por DPAPI. El API hash incluido en un instalador puede extraerse: no distribuir un build con credenciales privadas como artefacto público sin aceptar ese riesgo. Sin valores configurados, continúa disponible la entrada manual. RC usa credenciales efímeras y loopback; no exponerlo a la red. Checkpoint sin borrado de registros históricos en esta alpha.

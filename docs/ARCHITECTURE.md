@@ -54,3 +54,6 @@ Alpha 17: reconciliación por inventario completo de documentos, periódica y ma
 
 ## Alpha 18 (implementación experimental)
 Índice local JSON atómico y diario remoto de rutas, no SQLite. Operaciones de ruta publican un registro fragmentado con marcador de commit y hash antes de confirmar el cambio local. Documentos y captions originales se conservan; un cliente Alpha 18 reconstruye rutas desde diario y documentos existentes. La sincronización periódica rechaza registros comprometidos incompletos y conflictos. No es un protocolo de edición distribuida multiusuario; usar un escritor a la vez. Cola concurrente de hasta tres trabajos, pool de 12 bloques de carga con reducción de concurrencia durante reproducción. Hash remoto previo a limpieza del staging. Historial local persistente.
+
+
+Alpha 19: RC autenticado exclusivamente en 127.0.0.1 con puerto y contraseña aleatorios, consulta vfs/queue; unión con la cola interna sin duplicar por ruta. Checkpoint v2 comprimido, SHA-256, corte de ID de mensajes y respaldo local. Conserva diario v1 y documentos; reproduce operaciones posteriores al corte. Registro put para nuevos archivos segmentados. No se eliminan registros v1 en Alpha 19 hasta prueba de restauración y compatibilidad. Un escritor por canal.

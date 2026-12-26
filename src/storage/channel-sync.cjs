@@ -2,12 +2,13 @@
 const {documentOf}=require('./document-check.cjs');
 const {valid}=require('./tree.cjs');
 const {records,replay}=require('./path-journal.cjs');
+const {latestCheckpoint}=require('./checkpoint.cjs');
 function deadline(p,ms=15000){let timer;return Promise.race([Promise.resolve(p),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Tiempo de espera remoto agotado')),ms);})]).finally(()=>clearTimeout(timer));}
 function candidate(msg){
  const d=documentOf(msg),size=Number(d?.size),name=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
  if(!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0||!name)return null;
  const m=/^Monkey Drive \/ (.+) \/ ([^/]+) \/ 0$/.exec(msg.message||'');
- if(!m||m[2]!==name||!/\.(mkv|mp4|avi|mov|m4v|ts|webm|mpg|mpeg)$/i.test(name))return null;
+ if(!m||m[2]!==name||/^segment-\d+\.bin$/i.test(name))return null;
  const path=m[1]+'/'+name;if(!valid(path)||!/^(Movies|Series)\//.test(path))return null;
  return {path,dir:false,size,parts:[{id:msg.id,size}],recovered:true};
 }
@@ -20,11 +21,12 @@ function reconcile(nodes,messages,jobs=[]){
  }return {nodes:next,added,skipped};
 }
 function authoritative(nodes,messages,jobs=[]){
+ const checkpoint=latestCheckpoint(messages);const baseline=checkpoint?checkpoint.nodes:nodes;const cutoff=checkpoint?.cutoff||0;
  const ids=new Set(messages.filter(m=>documentOf(m)).map(m=>m.id));
- const retained=nodes.filter(n=>n.dir||((n.parts||[]).length>0&&n.parts.every(p=>ids.has(p.id))));
- const journal=records(messages);const state=journal.length?replay(retained,messages,journal,candidate,documentOf):{nodes:retained,messages};
- const sorted=state.messages.slice().sort((a,b)=>b.id-a.id);
+ const retained=baseline.filter(n=>n.dir||((n.parts||[]).length>0&&n.parts.every(p=>ids.has(p.id))));
+ const journal=records(messages.filter(m=>m.id>cutoff));const state=journal.length?replay(retained,messages,journal,candidate,documentOf):{nodes:retained,messages};
+ const sorted=state.messages.filter(m=>m.id>cutoff).sort((a,b)=>b.id-a.id);
  const result=reconcile(state.nodes,sorted,jobs.filter(j=>j.state!=='cancelado'));
- return {...result,removed:nodes.length-retained.length};
+ return {...result,removed:Math.max(0,nodes.filter(n=>!n.dir&&!n.parts?.every(p=>ids.has(p.id))).length)};
 }
 module.exports={deadline,candidate,reconcile,authoritative};

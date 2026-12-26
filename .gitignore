@@ -19,3 +19,5 @@ cache/
 *.pfx
 *.key
 .DS_Store
+
+/src/auth/telegram-app.local.json

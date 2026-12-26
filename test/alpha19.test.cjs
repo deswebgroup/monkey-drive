@@ -1,0 +1,12 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const {normalize,merge}=require('../src/mount/queue-view.cjs');
+const {encodeCheckpoint,latestCheckpoint}=require('../src/storage/checkpoint.cjs');
+const {candidate,authoritative}=require('../src/storage/channel-sync.cjs');
+const {encode}=require('../src/storage/path-journal.cjs');
+test('combina cola VFS y trabajos sin duplicar rutas',()=>{const r=normalize([{id:1,name:'Series/a.mkv',size:10,uploading:true},{id:2,name:'Series/b.mkv',size:20,uploading:false}]);assert.equal(merge([{id:'job',path:'series/A.mkv'}],r).length,2);assert.equal(merge([{id:'job',path:'series/A.mkv'}],r).find(x=>x.path==='series/A.mkv').id,'job');});
+const doc={id:1,message:'Monkey Drive / Series / poster.webp / 0',document:{size:10,attributes:[{fileName:'poster.webp'}]}};
+test('recupera imágenes completas sin inventar segmentos',()=>{assert.equal(candidate(doc).path,'Series/poster.webp');assert.equal(candidate({...doc,message:'Monkey Drive / Series / movie.mkv / 0'}),null);});
+const nodes=[{path:'Series',dir:true},{path:'Series/new.webp',dir:false,size:10,parts:[{id:1,size:10}]}];
+test('checkpoint reconstruye ruta, ignora caption antiguo, preserva identificador',()=>{const messages=encodeCheckpoint({cutoff:1,nodes}).map((message,i)=>({id:2+i,message}));assert.deepEqual(latestCheckpoint(messages).nodes,nodes);assert.deepEqual(authoritative([],[doc,...messages]).nodes,nodes);assert.equal(latestCheckpoint(messages.slice(0,-1)),null);});
+test('registro put recupera archivo segmentado confirmado',()=>{const n={path:'Series/video.mkv',dir:false,size:20,parts:[{id:1,size:10},{id:2,size:10}]};const docs=[doc,{...doc,id:2}];const journal=encode({op:'put',to:n.path,nodes:[n]}).map((message,i)=>({id:3+i,message}));assert.deepEqual(authoritative([],docs.concat(journal)).nodes.find(x=>!x.dir),n);});

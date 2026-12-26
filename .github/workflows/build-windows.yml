@@ -36,6 +36,9 @@ jobs:
       - name: Pruebas
         run: npm test
       - name: Compilar instalador x64
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: npm run dist:win -- --publish never
       - name: Verificar archivo y calcular SHA256
         shell: pwsh
