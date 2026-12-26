@@ -28,3 +28,8 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [ ] Instalación en segundo equipo y recuperación de archivos, movimientos y sesiones.
 - [ ] Prueba de tres cargas simultáneas con reproducción y recuperación tras reinicio.
 - [ ] Firma de instalador, revisión de seguridad y evaluación de distribución amplia.
+
+
+## 1.0.5
+- [x] Separar envíos y verificación, preservar integridad y recuperación.
+- [ ] Validar en Windows 39 archivos, concurrencia efectiva, rendimiento, reinicio y reproducción Plex simultánea.

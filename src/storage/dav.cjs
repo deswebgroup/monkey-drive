@@ -3,6 +3,7 @@ const http=require('node:http'),fs=require('node:fs/promises'),path=require('nod
 const {randomBytes,timingSafeEqual,randomUUID}=require('node:crypto');
 const {pipeline}=require('node:stream/promises'),{createWriteStream}=require('node:fs');
 const {diskSpace,canStage}=require('./policy.cjs');
+const {MAX_JOBS}=require('./transfer-policy.cjs');
 const {Transform}=require('node:stream');
 const {parseRange}=require('./ranges.cjs'),{valid}=require('./tree.cjs');
 const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
@@ -21,7 +22,7 @@ async function startDav(storage){
  if(method==='OPTIONS'){res.writeHead(200,{DAV:'1',Allow:'OPTIONS, PROPFIND, GET, HEAD, PUT, MKCOL, MOVE, DELETE'}).end();return;}
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
  if(storage.queue.paused){res.writeHead(503,{'Retry-After':'30'}).end();return;}
- const put=method==='PUT';const k=p.toLowerCase();if(metadata||paths.has(k)||(!put&&(writing||storage.queue.running))||(put&&(writing>=3||storage.queue.active?.size>=3))){res.writeHead(503,{'Retry-After':'2'}).end();return;}writing++;paths.add(k);if(!put)metadata=true;
+ const put=method==='PUT';const k=p.toLowerCase();if(metadata||paths.has(k)||(!put&&(writing||storage.queue.running))||(put&&(writing>=MAX_JOBS||storage.queue.active?.size>=MAX_JOBS))){res.writeHead(503,{'Retry-After':'2'}).end();return;}writing++;paths.add(k);if(!put)metadata=true;
  try{
  if(!p){res.writeHead(403).end();return;}
  if(storage.queue.jobs.some(j=>j.path.toLowerCase()===p.toLowerCase()||j.path.toLowerCase().startsWith(p.toLowerCase()+'/'))){res.writeHead(409).end();return;}

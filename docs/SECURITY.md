@@ -15,3 +15,6 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.0.2: la recuperación exige SHA-256 completo, no se acepta solo nombre, presencia en Telegram o tamaño. Mantiene temporales en error, no borra documentos remotos. Mensajes de error por códigos y etapas sin exponer secretos. Actualizar con pendientes detenidos requiere comprobar manifiesto y tamaño local, sin eliminar datos del usuario.
+
+
+1.0.5: se conserva SHA-256 completo antes de confirmar PUT y limpiar temporales. Un envío de documento sin respuesta definitiva queda marcado como incierto; el reintento busca referencias existentes y no vuelve a enviar a ciegas. No se cambia cuenta, canal, sesión ni se borran remotos. Reintentos acotados y pausas de Telegram respetadas.

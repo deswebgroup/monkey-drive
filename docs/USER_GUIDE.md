@@ -32,3 +32,7 @@ Conserva los originales, los temporales y los documentos de Telegram. Pulsa Rean
 
 
 1.0.4: si aparece Esperando verificación, deja la aplicación abierta y respeta la cuenta regresiva de Telegram. El archivo no necesita volver a enviarse. La barra muestra bytes verificados, no bytes subidos. Si cierras, la siguiente verificación comienza de nuevo, conservando las referencias remotas. No pulses Reanudar repetidamente ni borres segmentos. Una pausa de Telegram también puede afectar reproducciones que necesiten leer bloques remotos.
+
+
+## Transferencias masivas (1.0.5)
+Copia, no cortes, mientras se valida la versión piloto. La aplicación admite hasta tres envíos y dos comprobaciones solapados. Los estados de envío, verificación y recuperación son distintos; un 100 % de envío no implica disponibilidad remota. Los fallos transitorios se reintentan automáticamente con espera visible y límite de intentos, respetando las pausas de Telegram. Los errores permanentes o ambiguos conservan los archivos y requieren revisión. No borres temporales o documentos. Reanudar pendientes permite volver a intentar errores una vez revisados. Los contadores de completados corresponden a la sesión de la interfaz, no a un lote histórico.

@@ -73,3 +73,6 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.4: ReadCooldown registra el plazo máximo solicitado por Telegram, impide iniciar nuevas lecturas MTProto durante la pausa y la verificación espera antes de continuar con el mismo lector y offset. Una solicitud por flujo de verificación para reducir presión; no es un límite de Mbps. Las lecturas de reproducción no esperan dentro del servidor WebDAV: si requieren bloques remotos durante la pausa pueden fallar temporalmente. Los hashes de verificación permanecen en memoria durante la pausa; no sobreviven reinicio. No se evaden cuotas ni se cambia de sesión.
+
+
+1.0.5: transfer-policy.cjs define 3 posiciones de envío y 2 de verificación, hasta 5 trabajos activos. WebDAV conserva confirmación PUT al terminar; no expone pendientes como remotos. La cola persistente permite reintentos automáticos acotados de errores transitorios, conserva marcadores de envío incierto y no reenvía a ciegas. Cooldown compartido para lecturas y bloques de envío; no cambia sesión para eludir límites. La verificación SHA-256 completa mantiene una solicitud por flujo, no reduce por sí sola concurrencia de carga. Plex conserva prioridad. Las pausas y confirmaciones inciertas pueden requerir intervención.

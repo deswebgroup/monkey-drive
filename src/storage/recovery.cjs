@@ -1,5 +1,6 @@
 'use strict';
 const {documentOf}=require('./document-check.cjs');
+const {transientCode}=require('./transfer-policy.cjs');
 function total(parts){return parts.reduce((n,p)=>n+p.size,0);}
 function validParts(parts,size){return Array.isArray(parts)&&parts.every(p=>Number.isSafeInteger(p.id)&&p.id>0&&Number.isSafeInteger(p.size)&&p.size>0)&&new Set(parts.map(p=>p.id)).size===parts.length&&total(parts)<=size;}
 function recoveryError(code){const e=Error(code);e.code=code;return e;}
@@ -37,6 +38,8 @@ function findRecovery(job,messages){
 function describeError(e,stage){
  if(e?.code==='SEGMENT_READ_FAILED'&&e.segment){const s=e.segment;return 'Segmento '+(s.index+1)+' · byte '+s.offset+' · '+s.method+' · '+s.reason+(Number.isSafeInteger(s.seconds)?' · pausa solicitada '+s.seconds+' s':'')+'. Se conservaron el temporal y las referencias.';}
  const code=e?.code||e?.message;
+ if(code==='UPLOAD_UNCERTAIN')return 'Confirmación de envío incierta. Se buscará el documento existente antes de volver a subir.';
+ const transient=transientCode(e);if(transient)return 'Fallo temporal ('+transient+') durante '+stage+'. Se conservaron los datos.';
  const messages={RECOVERY_AMBIGUOUS:'Hay referencias remotas ambiguas. Se conservaron los documentos y el temporal.',RECOVERY_INCOMPLETE:'Hay segmentos remotos sin confirmación completa. Se conservaron sin duplicar.',RECOVERY_CHECKPOINT:'El manifiesto local necesita revisión.',REMOTE_HASH_MISMATCH:'El SHA-256 remoto no coincide con el temporal. No se publicó el archivo.',REMOTE_SIZE_MISMATCH:'El tamaño remoto no coincide con el temporal.',ENOENT:'No se encontró el temporal local o un archivo requerido.',ENOSPC:'Espacio local insuficiente.',EACCES:'Permiso de archivo local denegado.',PROTECTED:'La ruta ya contiene otro archivo. No se reemplazó.',TEMP_INCOMPLETE:'El temporal local está incompleto.',LOCAL_CHANGED:'El contenido local cambió durante la transferencia.',MESSAGE_MISSING:'Falta un documento remoto registrado.',DOCUMENT_MISSING:'No se encontró el documento remoto.',DOCUMENT_SIZE_MISMATCH:'El tamaño de un documento remoto cambió.',DOCUMENT_LOCATION_MISSING:'Referencia remota incompleta.'};
  return messages[code]||({verificando:'No se pudo leer o verificar el temporal local.',recuperando:'No se pudieron consultar los documentos existentes en Telegram.',subiendo:'No se pudo completar o confirmar la subida a Telegram.', 'verificando remoto':'La lectura de comprobación remota falló. Se conservaron las referencias para reintentar.',confirmando:'No se pudo confirmar el índice remoto o local.',completado:'El archivo se confirmó, pero no se pudo limpiar el temporal.'}[stage]||'No se completó la operación. Se conservaron los datos pendientes.');
 }

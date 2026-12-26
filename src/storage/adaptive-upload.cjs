@@ -1,5 +1,7 @@
 'use strict';
 const fs=require('node:fs/promises');
+const {floodSeconds}=require('./read-cooldown.cjs');
+const {retryBlock}=require('./transfer-policy.cjs');
 const BLOCK=512*1024,MAX_WORKERS=12;
 function concurrency(readers,recent){return readers>0||recent?1:MAX_WORKERS;}
 function abort(signal){signal?.throwIfAborted();}
@@ -16,9 +18,9 @@ async function sendParts({size,read,send,signal,workers,onProgress=()=>{},onWait
  for(let attempt=0;;attempt++){
  abort(signal);
  while(Date.now()<cooldown){await wait(Math.min(1000,cooldown-Date.now()),signal);}
- try{const ok=await send(index,count,data);if(ok!==true)throw Error('Telegram no confirmó bloque');break;}catch(e){
- abort(signal);const seconds=Number(e?.seconds);
- if(!/FLOOD_(?:PREMIUM_)?WAIT/i.test(String(e?.errorMessage||e?.message||''))||!Number.isFinite(seconds)||seconds<0||attempt>=2)throw e;
+ try{const ok=await retryBlock(()=>send(index,count,data),signal);if(ok!==true)throw Error('Telegram no confirmó bloque');break;}catch(e){
+ abort(signal);const seconds=floodSeconds(e);
+ if(seconds===null||attempt>=2)throw e;
  cooldown=Math.max(cooldown,Date.now()+Math.max(1000,seconds*1000));onWait(cooldown);
  }
  }
