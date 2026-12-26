@@ -40,3 +40,5 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 Importador: no sigue enlaces simbólicos, rechaza selección en unidad virtual, valida nombres y destinos, no sobrescribe ni corta originales; reserva de disco y persistencia antes de cola. No almacena rutas fuente en manifiestos.
 
 Android inicial: app sin backup, tráfico claro deshabilitado, vault AES-GCM con clave Android Keystore, TDLib base cifrada, proveedor protegido por MANAGE_DOCUMENTS y URI grants, solo lectura. APK sin firma en CI de desarrollo. AAR TDLib comunitaria fijada a 0.1.1; requiere auditoría de procedencia, SBOM y verificación binaria antes de producción. No usar cuenta de producción para el primer piloto; no introducir secretos en Git.
+
+MultiDrive fase 1: selección explícita de canal privado por ID; perfiles y cachés aislados; sin sesiones adicionales para evadir cuotas. Solo lectura en adicionales, no borra canal al retirar vínculo. Aislamiento de cuenta/canal y pruebas de montaje real pendientes.

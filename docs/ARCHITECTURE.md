@@ -112,3 +112,5 @@ Importador de desarrollo: selección nativa, plan de rutas, verificación de col
 
 
 Android: módulo nativo independiente. TDLib File IDs se resuelven durante lectura de historial del canal; IDs de mensajes de servidor se derivan de IDs TDLib positivos alineados a 2^20 (validar en dispositivo). LibraryIndex reconstruye rutas, verifica checksum y referencias por tamaño, resuelve documentos y segmentos. DocumentsProvider expone raíces por canal elegido en memoria, acceso solo lectura y callbacks de rango. No se comparte sesión con Windows. Keystore cifra configuración y clave TDLib. CI independiente. No multi-montaje Windows todavía.
+
+MultiDrive fase 1: controlador extra independiente, unidades-v1.json por cuenta con persistencia atómica y validación de ID/letra. Perfil channelProfile para extras; principal mantiene directorio legado. Solo lectura aplicada en DAV, Rclone y cola, pools y ReadCooldown compartidos, prioridad de reproducción agregada. No se comparten cachés o IDs de documento. Montajes manuales; sync manual de extras; máximo cuatro extras, pruebas reales pendientes.

@@ -127,3 +127,6 @@ El propietario aprueba la propuesta móvil. Windows CI 51954841400 completó pru
 Android CI inicial 51957820707 falló antes de compilar por `sdkmanager tools` obsoleto. Corregido workflow para usar SDK preinstalado, con instalación explícita de componentes 35 y desugaring para Android API 26. No se afirma que las pruebas Java ni APK hayan pasado.
 
 CI Android 51958018826 alcanzó javac y falló únicamente por excepción checked en Client.execute; corregida declaración de start, ajuste de error visible e insets del sistema. No hay APK confirmada todavía.
+
+
+MultiDrive 1.1.1: primera implementación de unidades adicionales en Windows, solo lectura y montaje manual. Hasta cuatro extras por cuenta, IDs y letras únicas, canales privados existentes o creación confirmada. Cada adicional usa perfil cuenta/canal, índice y caché independientes, WebDAV/Rclone propios; comparte sesión, pools y pausa de Telegram con principal, y actividad de reproducción agregada. T: y cola histórica no migran. Retirar vínculo no borra contenido. Instalador bloqueado si quedan unidades montadas; salida requiere cerrar lecturas. CI y prueba en Windows pendientes. Escritura multicanal, automontaje y recuperación avanzada pendientes; se preserva 1.1.0.

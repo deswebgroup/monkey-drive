@@ -90,3 +90,6 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [x] Código inicial Android, interfaz, autenticación, índice compatible, SAF solo lectura y CI.
 - [ ] Validar compilación APK, revisar dependencia binaria, autenticar cuenta de prueba, comparar índice Windows/Android, reproducir y buscar rangos de vídeos segmentados, comprobar compatibilidad de reproductores y política de caché.
 - [ ] Persistencia de raíces, QR, sincronización incremental móvil, escritura y carga móvil, MultiDrive Windows.
+
+- [x] MultiDrive fase 1: unidades adicionales de solo lectura, selección/creación de canales privados y aislamiento de perfiles.
+- [ ] Probar montajes simultáneos, prioridad Plex, reinicio, desmontaje y letras ocupadas; después evaluar escritura multicanal y automontaje.
