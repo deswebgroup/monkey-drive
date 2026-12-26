@@ -82,3 +82,6 @@ HTML/CSS/JS local, sin dependencias adicionales. Estado mediante IPC existente, 
 
 
 1.0.7: constancia de SHA-256, tamaño, referencias ordenadas de mensajes e identidad del documento antes/después de lectura completa. Reutilización exige hash local y referencias actuales iguales. Se persiste antes del índice y en nodo confirmado. WebDAV mantiene ACK posterior al commit y expone última respuesta PUT (500 rutas en memoria). La vista no oculta escritura por coincidencia de tamaño. No se modifica ruta de reproducción ni se elimina contenido remoto.
+
+
+1.0.8: ajustes de presentación sin cambios en transferencia, reproducción ni almacenamiento. mountView deriva etiqueta y disponibilidad del estado real comunicado por IPC; conserva los manejadores existentes de montaje/desmontaje. Portal Telegram mediante acción IPC de destino fijo https://my.telegram.org/.

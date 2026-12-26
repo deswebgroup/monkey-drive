@@ -24,3 +24,6 @@ Se mantiene CSP, aislamiento de contexto, sandbox, autenticación y DPAPI. La nu
 
 
 1.0.7: no se acepta nombre/tamaño como prueba de identidad. Reutilizar SHA-256 exige hash local y referencias exactas (incluidos IDs de documentos); si cambian, se verifica otra vez. No se borran documentos ni temporales sin confirmación. Limpieza fallida mantiene manifiesto.
+
+
+1.0.8: el tutorial no incluye credenciales reales. La apertura del portal utiliza una acción IPC sin parámetros de URL, con destino HTTPS fijo y validación de origen existente. Se mantiene CSP y bloqueo de navegación externa en la ventana Electron.

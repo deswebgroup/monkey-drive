@@ -44,3 +44,14 @@ En Inicio o Transferencias pulsa Ver detalle junto a un archivo con error. En Di
 
 ## Confirmación de transferencias (1.0.7)
 Inicio distingue envío, verificación, índice, escritura Windows y espera. Confirmación Windows pendiente significa que existe archivo del mismo tamaño en índice, pero no se ha retirado la escritura Rclone. Último PUT HTTP 201/204 aceptado, 409 conflicto, 502 fallo. Constancia permite evitar otra descarga completa si hash y referencias coinciden. Archivos antiguos sin constancia pueden requerir una verificación. Si se necesita actualizar, cierra Plex, desmonta conservando pendientes y sal; no canceles ni liberes rutas. Ver detalle y Diagnóstico siguen disponibles.
+
+
+## Obtener las credenciales de Telegram
+1. Abre https://my.telegram.org/ e inicia sesión con el número asociado a tu cuenta y el código recibido en Telegram.
+2. En API development tools, consulta tu aplicación existente o crea una si no tienes. Copia App api_id (número) y App api_hash (32 caracteres hexadecimales).
+3. En Monkey Drive > Telegram, abre Configuración de aplicación Telegram, introduce ambos valores y pulsa Conectar con QR. Si el instalador tiene credenciales configuradas, omite la entrada manual.
+4. En el teléfono abre Telegram > Ajustes > Dispositivos > Vincular dispositivo y escanea el QR. Si se solicita, confirma tu contraseña de dos pasos.
+5. Vincula el canal existente Monkey Drive de esa cuenta. No necesitas Chat ID ni token de bot. Si no existe canal, se crea al vincular; si existen varios con el mismo nombre, no se selecciona uno a ciegas.
+Documentación oficial: https://core.telegram.org/api/obtaining_api_id y https://core.telegram.org/api/qr-login. No compartas claves ni códigos.
+
+En 1.0.8 el botón de unidad muestra Montar unidad si está desmontada y Desmontar unidad si está montada. Durante la preparación/cierre se bloquea. El montaje automático al abrir se conserva.

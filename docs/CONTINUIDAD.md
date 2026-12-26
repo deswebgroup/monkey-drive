@@ -77,3 +77,7 @@ Usuario muestra E11/E12 en Telegram, barra SHA-256 terminada y vuelta a espera. 
 
 
 Revisión CI 1.0.7: ejecución 51898299448, 91/92 pruebas correctas. La prueba de concurrencia dependía de una espera de 10 ms y dejó tareas asíncronas pendientes al fallar. Se reemplaza por barreras explícitas que exigen tres envíos simultáneos y después dos envíos solapados con dos verificaciones; se comprueba que no haya publicación anticipada y se liberan/esperan todos los trabajos antes de limpiar temporales incluso si falla una aserción. Sin cambios en el motor ni reducción de requisitos. Nueva compilación pendiente.
+
+
+## 1.0.8 — ajustes visuales y guía de vinculación
+Usuario reporta que 1.0.7 cargó 14 archivos más rápido y aprueba separación de estados. Se conserva íntegramente src/storage y src/mount. Cabecera compacta solo con título de módulo, se retira Abrir unidad duplicado; acción contextual Montar unidad/Desmontar unidad, desactivada durante transición. Telegram incorpora guía de my.telegram.org, App API ID y API Hash, QR/2FA y detección del canal existente. No requiere Chat ID manual ni se añaden credenciales. Portal abre mediante IPC con URL HTTPS fija, no navegación arbitraria. CI y comprobación visual Windows pendientes.

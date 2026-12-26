@@ -2,12 +2,12 @@
 
 Aplicación Windows x64 de DESWEBGROUP para acceder a archivos autorizados almacenados en un canal privado de Telegram mediante una unidad virtual configurable. Diseñada para escritorio, con lectura bajo demanda y compatibilidad de prueba con Plex.
 
-**Estado: versión 1.0.7 para piloto público controlado.** El usuario confirmó reproducción rápida en Plex desde la unidad T: en Alpha 19. La versión 1.0 conserva ese motor; su nueva interfaz requiere pruebas reales antes de considerarla estable.
+**Estado: versión 1.0.8 para piloto público controlado.** El usuario confirmó reproducción rápida en Plex desde la unidad T: en Alpha 19. La versión 1.0 conserva ese motor; su nueva interfaz requiere pruebas reales antes de considerarla estable.
 
 ## Instalación
 1. Descarga el instalador Windows desde [Releases](https://github.com/deswebgroup/monkey-drive/releases). Comprueba la versión y SHA-256. El instalador no tiene firma digital.
 2. Instala WinFsp cuando el asistente lo solicite.
-3. Vincula Telegram mediante QR o teléfono. Si el instalador no tiene credenciales de aplicación preconfiguradas, introduce tus propias credenciales API.
+3. Vincula Telegram mediante QR o teléfono. Si el instalador no tiene credenciales de aplicación preconfiguradas, introduce tus credenciales API siguiendo la guía del módulo Telegram.
 4. Si existe un único canal Monkey Drive de tu cuenta, confirma su vinculación; de lo contrario sigue las instrucciones.
 5. Espera la sincronización y el montaje automático de la letra configurada. Abre Mis archivos o la unidad de Windows. Si el montaje falla, revisa Unidad virtual.
 
