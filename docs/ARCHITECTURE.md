@@ -117,3 +117,6 @@ MultiDrive fase 1: controlador extra independiente, unidades-v1.json por cuenta 
 
 
 1.1.2: MultiDrive.snapshot expone proyección de rutas/tamaños y métricas de unidades montadas, sin partes ni credenciales; entryPath valida ID, montaje y existencia/ruta en árbol aislado. Renderer mantiene selección de unidad y ruta separadas, historial compuesto, contadores de bibliotecas consultadas y controles específicos. IPC extraOpenEntry no acepta letra suministrada por renderer. No habilita mutaciones adicionales.
+
+
+1.1.3: Tree acepta rutas válidas libres, raíz Telegram App protegida, normalización de alias legado en árbol, checkpoint, journal, captions y recuperación. rmdir se publica para carpetas vacías y se aplica al replay sin retirar documentos; hijos existentes preservan su ruta. Nuevos perfiles sin categorías iniciales. MultiDrive configurable RW/RO, caches separadas, StagePool y presupuesto de espacio compartidos por cuenta, colas por canal, VFS recovery y controles locales por unidad. Cliente Android anterior incompatible con rutas nuevas/rmdir; no modificar protocolo en producción hasta actualizar clientes. Mensajes nativos y fotos nativas pendientes.

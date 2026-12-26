@@ -105,3 +105,8 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 - [x] Confirmación de campo: M: creada y montada junto a T: en 1.1.1.
 - [x] Inicio multiunidad, selector y navegación por canal en Mis archivos, montaje y apertura por unidad.
 - [ ] CI y prueba visual/funcional con una, dos y varias unidades, cambios de selección, sincronización y desmontaje. Mantener escritura principal y adicionales solo lectura.
+
+
+## 1.1.3 aprobado
+- [x] Código inicial de carpetas libres, Telegram App, eliminación vacía persistente, documentos generales y modo RW adicional.
+- [ ] CI, validación de regresión en Windows, simultaneidad entre canales, prueba de migración, actualización compatible Android y soporte para mensajes de texto/fotos nativos. No promover automáticamente.

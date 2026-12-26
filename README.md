@@ -51,3 +51,7 @@ El propietario autoriza la promoción a main para publicación controlada de Win
 
 ## Windows 1.1.2
 MultiDrive integrado en Inicio y Mis archivos. Selector de unidades, navegación por biblioteca, apertura y sincronización por canal, controles de montaje independientes. La unidad principal conserva escritura y las adicionales solo lectura. Android permanece en 1.1.1. CI y validación visual pendientes.
+
+
+## Windows 1.1.3 (desarrollo)
+Almacenamiento general por canal, Telegram App, carpetas libres y modos de escritura por unidad. Nuevas unidades sin Movies/Series por defecto; las existentes conservan sus carpetas. Las carpetas vacías se eliminan con registro remoto. Documentos de cualquier extensión se importan y organizan; mensajes de texto nativos y fotos nativas aún pendientes. Actualizar todos los clientes compatibles antes de modificar la estructura; 1.1.2 y Android 1.1.1 no entienden las nuevas operaciones. Rama separada, no distribución automática hasta validar.

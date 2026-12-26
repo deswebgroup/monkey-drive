@@ -45,3 +45,6 @@ MultiDrive fase 1: selección explícita de canal privado por ID; perfiles y cac
 
 
 1.1.2: apertura adicional valida ID de canal vinculado, montaje y ruta presente en su índice; letra derivada del vínculo local, no de entrada externa. Proyección de árbol sin IDs de documentos ni secretos. No se habilitan escrituras adicionales ni cambios de sesión.
+
+
+1.1.3: carpeta Telegram App protegida; eliminación de directorios vacíos con confirmación y sin borrar mensajes remotos. Archivos generales se guardan como datos, no se ejecutan automáticamente. Se conserva modo solo lectura previo; habilitación RW explícita en unidad desmontada. Validar permisos, presupuestos compartidos y conservación de pendientes antes de distribuir. No almacenar documentos personales sensibles sin cifrado de contenido adicional: canales Telegram ordinarios no son cifrado extremo a extremo.

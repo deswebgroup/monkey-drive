@@ -79,3 +79,6 @@ Android 1.1.1: descarga ZIP de Actions 51958262132, verifica SHA256.txt. Firma e
 
 
 Windows 1.1.2: Inicio muestra todas las unidades vinculadas con Abrir y Montar/Desmontar. En Mis archivos selecciona T:, M: u otra unidad; pulsa Mis unidades en la ruta o Subir nivel desde su raíz para volver al selector. Sincronizar actúa sobre el canal seleccionado. Las unidades adicionales conservan solo lectura; monta para consultar su inventario. Desmonta todas antes de actualizar. Android no cambia.
+
+
+1.1.3 desarrollo: las unidades nuevas solo tienen Telegram App; las existentes conservan Movies/Series. En Mis archivos selecciona la unidad y crea una carpeta en cualquier nivel incluida la raíz. Entra en una carpeta vacía y pulsa Eliminar carpeta vacía; Telegram App está protegida. Para M: desmonta, activa lectura y escritura en Unidad virtual y vuelve a montar. Envía documentos como archivo a Telegram para conservar formato; se detectan en Telegram App. Importa archivos/carpetas o usa Explorador. Mensajes nativos y fotos nativas todavía no se importan. Termina las cargas antes de desmontar adicionales; no borres cachés. Actualiza todos los equipos compatibles antes de modificar carpetas nuevas. Android 1.1.1 no es compatible con el nuevo protocolo.
