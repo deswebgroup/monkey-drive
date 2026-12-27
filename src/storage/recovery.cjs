@@ -14,7 +14,7 @@ function findRecovery(job,messages){
  const groups=new Map(),whole=new Map(),name=job.path.split('/').at(-1),path=canonicalPath(job.path).toLowerCase();
  for(const msg of messages){
   const d=documentOf(msg),size=Number(d?.size),remote=d?.attributes?.find(a=>typeof a.fileName==='string')?.fileName;
-  const m=/^Monkey Drive \/ (.*) \/ ([^/]+) \/ (0|[1-9]\d*)$/.exec(msg.message||'');
+  const m=/^Monkey Drive(?: pending)? \/ (.*) \/ ([^/]+) \/ (0|[1-9]\d*)$/.exec(msg.message||'');
   if(!m||(canonicalPath(m[1]?m[1]+'/'+m[2]:m[2]).toLowerCase()!==path)||!Number.isSafeInteger(msg.id)||msg.id<=0||!Number.isSafeInteger(size)||size<=0||size>job.size)continue;
   const ordinal=Number(m[3]);if(!Number.isSafeInteger(ordinal)||ordinal>10000)continue;
   const p={id:msg.id,size};

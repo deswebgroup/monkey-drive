@@ -9,6 +9,7 @@ const {DAV_IDLE}=require('./plex-engine.cjs');
 const {Transform}=require('node:stream');
 const {parseRange}=require('./ranges.cjs'),{valid,protectedRoot,canonicalPath}=require('./tree.cjs');
 const {fingerprint}=require('./queue.cjs');
+const {overlap}=require('./explorer.cjs');
 const xml=s=>String(s).replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&apos;'}[c]));
 function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').filter(Boolean).map(decodeURIComponent);if(p.some(s=>s.includes('/')||s.includes('\\'))||p.length&&!valid(p.join('/')))throw Error('Ruta inválida');return canonicalPath(p.join('/'));}
 const href=(p,dir)=>'/'+p.split('/').map(encodeURIComponent).join('/')+(dir&&p?'/':'');
@@ -26,7 +27,13 @@ async function startDav(storage){
  if(['PUT','MKCOL','MOVE','DELETE'].includes(method)){
  if(storage.readOnly){rejectWrite(403,'READ_ONLY');return;}if(storage.importing){rejectWrite(503,'IMPORT_PREPARING',5);return;}
  if(storage.queue.paused){rejectWrite(503,'QUEUE_PAUSED',30);return;}
- const put=method==='PUT';const k=p.toLowerCase();const blocked=metadata?'METADATA_BUSY':paths.has(k)?'PATH_BUSY':!put&&method!=='MKCOL'&&(writing||storage.queue.running)?'METADATA_BUSY':put&&writing>=MAX_WRITES?'RECEIVE_CAPACITY':null;if(blocked){rejectWrite(503,blocked,2);return;}writing++;paths.add(k);if(!put&&method!=='MKCOL')metadata=true;
+ // Repeated directory creation is idempotent, including while descendants upload.
+ if(method==='MKCOL'&&p&&entry?.dir){res.writeHead(201).end();return;}
+ const put=method==='PUT',k=p.toLowerCase();let moveTarget=null;
+ if(method==='MOVE'){try{if(!req.headers.destination)throw Error();const dest=new URL(req.headers.destination,'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}moveTarget=route(dest.pathname);}catch{res.writeHead(400).end();return;}}
+ const targets=moveTarget===null?[k]:[...new Set([k,moveTarget.toLowerCase()])];
+ const blocked=metadata?'METADATA_BUSY':[...paths].some(x=>targets.some(y=>overlap(x,y)))?'PATH_BUSY':method==='DELETE'&&(writing||storage.queue.running)?'METADATA_BUSY':put&&writing>=MAX_WRITES?'RECEIVE_CAPACITY':null;
+ if(blocked){rejectWrite(503,blocked,2);return;}writing++;for(const target of targets)paths.add(target);if(!put&&method!=='MKCOL')metadata=true;
  try{
  if(!p){res.writeHead(403).end();return;}
  if(put&&storage.queue.blocked(p)){rejectWrite(403,'PATH_CANCELLED');return;}
@@ -50,13 +57,13 @@ async function startDav(storage){
  if(storage.queue.jobs.some(j=>j.path.toLowerCase()===k||j.path.toLowerCase().startsWith(k+'/'))){rejectWrite(409,'PATH_PENDING');return;}
  if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
  if(method==='DELETE'){if(protectedRoot(p)||/^Telegram App\//i.test(p)&&!entry?.dir){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}if(entry.dir){if(tree.children(p).length){rejectWrite(409,'DIRECTORY_NOT_EMPTY');return;}await tree.removeEmpty(p,storage.publishPath?record=>storage.publishPath(record):undefined);}else await tree.remove(p);res.writeHead(204).end();return;}
- if(method==='MOVE'){if(protectedRoot(p)){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}if(storage.queue.jobs.some(j=>j.path.toLowerCase()===target.toLowerCase()||j.path.toLowerCase().startsWith(target.toLowerCase()+'/'))){res.writeHead(409).end();return;}await tree.move(p,target,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
+ if(method==='MOVE'){if(protectedRoot(p)){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}if(storage.queue.jobs.some(j=>overlap(j.path,target))){rejectWrite(409,'PATH_PENDING');return;}await tree.move(p,target,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){rejectWrite(409,'PARENT_UNAVAILABLE');return;}
  await fs.mkdir(storage.spool,{recursive:true});const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
  let reservation=0,receivingNow=false,preparedNow=false;try{const size=Number(req.headers['content-length']);const free=(await diskSpace(storage.spool)).free;if(!canStage(free-budget.reserved,size)){rejectWrite(507,'STAGING_SPACE');return;}budget.reserved+=size;reservation=size;receiving++;receivingNow=true;let received=0;const guard=new Transform({transform(chunk,enc,cb){received+=chunk.length;if(received>size)return cb(Error('Tamaño excedido'));cb(null,chunk);}});await pipeline(req,guard,createWriteStream(temp,{flags:'wx'}));if(received!==size)throw Error('Copia incompleta');const f=await fs.open(temp,'r+');try{await f.sync();}finally{await f.close();}
  const j=await storage.queue.add(id,p,(await fs.stat(temp)).size);budget.reserved-=reservation;reservation=0;receiving--;receivingNow=false;prepared++;preparedNow=true;if(stopping||storage.queue.paused){j.state='pausado';await storage.queue.save(j);if(!res.destroyed)rejectWrite(503,'QUEUE_PAUSED',30);return;}const done=await storage.queue.runWhenReady(j);if(done)res.writeHead(entry?204:201).end();else rejectWrite(storage.queue.paused?503:403,storage.queue.paused?'QUEUE_PAUSED':'PATH_CANCELLED',storage.queue.paused?30:undefined);}
  catch(e){if(!storage.queue.jobs.some(j=>j.id===id)){storage.diagnostics?.record(e,{stage:'WebDAV',method:'PUT',path:p,httpStatus:502});await fs.rm(temp,{force:true}).catch(()=>{});}if(!res.destroyed){writeReason=e.code==='QUEUE_RETRY'||e.message==='QUEUE_RETRY'?'QUEUE_RETRY':'TRANSFER_FAILED';res.writeHead(502).end();}}finally{budget.reserved-=reservation;if(receivingNow)receiving--;if(preparedNow)prepared--;}return;
- }finally{writing--;paths.delete(k);if(!put&&method!=='MKCOL')metadata=false;}
+ }finally{writing--;for(const target of targets)paths.delete(target);if(!put&&method!=='MKCOL')metadata=false;}
  }
  if(!entry){res.writeHead(404).end();return;}
  if(method==='PROPFIND'){
@@ -70,10 +77,10 @@ async function startDav(storage){
  if(range.partial)headers['Content-Range']='bytes '+range.start+'-'+range.end+'/'+entry.size;
  if(method==='HEAD'||!entry.size){res.writeHead(range.partial?206:200,headers).end();return;}
  active++;const controller=new AbortController();const stop=()=>controller.abort();res.once('close',stop);res.setTimeout(DAV_IDLE,()=>{storage.diagnostics?.record(Error('TIMEOUT'),{stage:'WebDAV',method:'GET',path:p});controller.abort();res.destroy();});try{for await(const data of storage.read(entry,range.start,range.end,controller.signal,{report:false})){if(res.destroyed)return;if(!res.headersSent)res.writeHead(range.partial?206:200,headers);if(!res.write(data))await new Promise(resolve=>{const done=()=>{res.off('drain',done);res.off('close',done);resolve();};res.once('drain',done);res.once('close',done);});}res.end();}catch(e){if(controller.signal.aborted||res.destroyed)return;const seconds=floodSeconds(e),status=seconds!==null?503:502;storage.diagnostics?.record(e,{stage:'WebDAV',method:'GET',path:p,httpStatus:res.headersSent?res.statusCode:status});if(res.headersSent)res.destroy();else res.writeHead(status,seconds!==null?{'Retry-After':String(seconds)}:{}).end();}finally{res.off('close',stop);active--;}
- }catch(e){if(res.destroyed||e.name==='AbortError')return;storage.diagnostics?.record(e,{stage:'WebDAV',method:req.method,httpStatus:res.headersSent?res.statusCode:502});if(res.headersSent)res.destroy();else res.writeHead(502).end();}
+ }catch(e){if(res.destroyed||e.name==='AbortError')return;storage.diagnostics?.record(e,{stage:'WebDAV',method:req.method,path:(()=>{try{return route(req.url);}catch{return undefined;}})(),httpStatus:res.headersSent?res.statusCode:502});if(res.headersSent)res.destroy();else res.writeHead(502).end();}
  });
  server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
- return {server,url:'http://127.0.0.1:'+server.address().port,secret,stop(){stopping=true;for(const s of sockets)s.destroy();server.close();},get writing(){return writing;},get receiving(){return receiving;},get prepared(){return prepared;},writeResults};
+ return {async moveFiles(moves,destination){if(stopping||storage.readOnly||storage.importing||storage.queue.paused||metadata)throw Error('METADATA_BUSY');const affected=moves.flatMap(m=>[m.from,m.to]);if([...paths].some(p=>affected.some(x=>overlap(p,x)))||storage.queue.jobs.some(j=>affected.some(x=>overlap(j.path,x))))throw Error('PATH_PENDING');metadata=true;writing++;try{await tree.moveFiles(moves,destination,storage.publishPath?record=>storage.publishPath(record):undefined);}finally{metadata=false;writing--;}} ,server,url:'http://127.0.0.1:'+server.address().port,secret,stop(){stopping=true;for(const s of sockets)s.destroy();server.close();},get writing(){return writing;},get receiving(){return receiving;},get prepared(){return prepared;},writeResults};
 }
 module.exports={startDav,route};
