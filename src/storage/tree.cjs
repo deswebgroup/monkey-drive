@@ -29,6 +29,11 @@ class Tree{
  parent(p){return this.get(p.split('/').slice(0,-1).join('/'));}
  async mkdir(p,publish){p=canonicalPath(p);return this.change(async nodes=>{if(!valid(p)||this.get(p)||!this.parent(p)?.dir)throw Error('Carpeta inválida');const n={path:p,dir:true};if(publish)await publish({op:'mkdir',to:p,nodes:[n]});return [...nodes,n];});}
  async put(p,entry){p=canonicalPath(p);return this.change(nodes=>{if(!valid(p)||!this.parent(p)?.dir||this.get(p)?.dir)throw Error('Ruta inválida');return [...nodes.filter(n=>key(n.path)!==key(p)),{...entry,path:p,dir:false}];});}
+ async commitUpload(p,entry,expected,publish){p=canonicalPath(p);return this.change(async nodes=>{
+ const current=this.get(p);if(!valid(p)||!this.parent(p)?.dir||current?.dir||JSON.stringify(current)!==JSON.stringify(expected))throw Object.assign(Error('La ruta cambió durante la carga; temporal conservado.'),{code:'PROTECTED'});
+ const n={...entry,path:p,dir:false};if(publish&&n.parts.length)await publish({op:'put',to:p,nodes:[n]});
+ return [...nodes.filter(x=>key(x.path)!==key(p)),n];
+ });}
  async move(a,b,publish){a=canonicalPath(a);b=canonicalPath(b);return this.change(async nodes=>{const n=this.get(a);if(!a||protectedRoot(a)||protectedRoot(b)||!valid(b)||!n||!this.parent(b)?.dir||key(b).startsWith(key(a)+'/')||(this.get(b)&&key(a)!==key(b)))throw Error('Movimiento inválido');const affected=x=>key(x.path)===key(a)||key(x.path).startsWith(key(a)+'/');const moved=nodes.filter(affected).map(x=>({...x,path:b+x.path.slice(a.length)}));if(publish){if(!managedPath(a)||!managedPath(b))throw Error('Raíces protegidas');await publish({op:'move',from:a,to:b,nodes:moved});}return nodes.map(x=>affected(x)?{...x,path:b+x.path.slice(a.length)}:x);});}
  async moveFiles(moves,destination,publish){return this.change(async nodes=>{
  const {planMoves}=require('./explorer.cjs');const plan=planMoves(nodes,moves.map(m=>m.from),destination);if(!destination||plan.length!==moves.length||plan.some((m,i)=>m.dir||m.to!==moves[i].to))throw Error('EXPLORER_CONFLICT');

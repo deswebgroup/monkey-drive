@@ -3,11 +3,11 @@ const {MAX_WRITES}=require('../storage/transfer-policy.cjs');
 const localReasons=new Set(['METADATA_BUSY','PATH_BUSY','PATH_PENDING','RECEIVE_CAPACITY']);
 class VfsRecovery{
  constructor(now=Date.now){this.now=now;this.attempts=new Map();}
- select(items,{jobs=[],writes=new Map(),writing=0,paused=false,syncing=false,waitUntil=0,free=0,parentExists=()=>false}={}){
+ select(items,{jobs=[],writes=new Map(),writing=0,maxWrites=MAX_WRITES,paused=false,syncing=false,waitUntil=0,free=0,parentExists=()=>false}={}){
   const now=this.now();const ids=new Set(items.map(x=>x.vfsId));for(const id of this.attempts.keys())if(!ids.has(id))this.attempts.delete(id);
   if(paused||syncing||waitUntil>now)return [];
   const active=items.filter(x=>x.uploading||x.expiry!==null&&x.expiry<=0).length;
-  let slots=Math.max(0,Math.min(3,MAX_WRITES-Math.max(writing,active))),available=free;
+  let slots=Math.max(0,Math.min(3,maxWrites-Math.max(writing,active))),available=free;
   const byPath=new Map(jobs.map(j=>[j.path.toLowerCase(),j]));
   const chosen=[];
   for(const item of items.slice().sort((a,b)=>a.expiry-b.expiry)){

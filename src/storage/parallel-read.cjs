@@ -1,13 +1,13 @@
 'use strict';
 const BLOCK=512*1024;
 class ReadPool{
- constructor(max=12){this.max=max;this.active=0;this.waiting=[];}
+ constructor(max=12){this.max=max;this.active=0;this.activeBackground=0;this.backgroundLimit=Infinity;this.waiting=[];}
  async run(fn,signal,{background=false}={}){signal?.throwIfAborted();await new Promise((resolve,reject)=>{
- const item={background,start:()=>{signal?.removeEventListener('abort',abort);this.active++;resolve();}};
+ const item={background,start:()=>{signal?.removeEventListener('abort',abort);this.active++;if(background)this.activeBackground++;resolve();}};
  const abort=()=>{const i=this.waiting.indexOf(item);if(i>=0){this.waiting.splice(i,1);reject(signal.reason);}};
  this.waiting.push(item);signal?.addEventListener('abort',abort,{once:true});this.pump();
- });try{signal?.throwIfAborted();return await fn();}finally{this.active--;this.pump();}}
- pump(){while(this.active<this.max&&this.waiting.length){const i=this.waiting.findIndex(x=>!x.background);this.waiting.splice(i<0?0:i,1)[0].start();}}
+ });try{signal?.throwIfAborted();return await fn();}finally{this.active--;if(background)this.activeBackground--;this.pump();}}
+ pump(){while(this.active<this.max&&this.waiting.length){const i=this.waiting.findIndex(x=>!x.background);if(i<0&&this.activeBackground>=this.backgroundLimit)break;this.waiting.splice(i<0?0:i,1)[0].start();}}
 }
 async function* orderedRange({lo,hi,size,load,signal,width=4}){
  if(!Number.isSafeInteger(lo)||!Number.isSafeInteger(hi)||lo<0||hi<lo||hi>=size)throw Error('Rango inválido');

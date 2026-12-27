@@ -3,8 +3,8 @@ const fs=require('node:fs/promises');
 const {floodSeconds}=require('./read-cooldown.cjs');
 const {retryBlock}=require('./transfer-policy.cjs');
 const {annotate}=require('./diagnostic-log.cjs');
-const BLOCK=512*1024,MAX_WORKERS=12;
-function concurrency(readers,recent){return readers>0||recent?1:MAX_WORKERS;}
+const BLOCK=512*1024,MAX_WORKERS=24;
+function concurrency(readers,recent){return readers>0||recent?1:12;}
 function abort(signal){signal?.throwIfAborted();}
 async function wait(ms,signal){abort(signal);await new Promise((resolve,reject)=>{const stop=()=>{clearTimeout(timer);signal?.removeEventListener('abort',stop);reject(signal.reason);};const timer=setTimeout(()=>{signal?.removeEventListener('abort',stop);resolve();},ms);signal?.addEventListener('abort',stop,{once:true});});}
 async function sendParts({size,read,send,signal,workers,onProgress=()=>{},onWait=()=>{}}){

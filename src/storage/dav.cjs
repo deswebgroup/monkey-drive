@@ -15,7 +15,7 @@ function route(url){const p=new URL(url,'http://127.0.0.1').pathname.split('/').
 const href=(p,dir)=>'/'+p.split('/').map(encodeURIComponent).join('/')+(dir&&p?'/':'');
 async function startDav(storage){
  const secret=randomBytes(32).toString('hex'),expected=Buffer.from('Basic '+Buffer.from('monkey:'+secret).toString('base64'));let active=0,writing=0,metadata=false,stopping=false;const budget=storage.writeBudget||{reserved:0};const paths=new Set();const sockets=new Set();const writeResults=new Map();let receiving=0,prepared=0;
- const tree=storage.tree;
+ const tree=storage.tree;storage.writePaths=paths;
  const server=http.createServer({requestTimeout:0},async(req,res)=>{
  try{
  const auth=Buffer.from(req.headers.authorization||'');if(auth.length!==expected.length||!timingSafeEqual(auth,expected)){res.writeHead(401,{'WWW-Authenticate':'Basic realm="Monkey Drive"'}).end();return;}
@@ -32,7 +32,7 @@ async function startDav(storage){
  const put=method==='PUT',k=p.toLowerCase();let moveTarget=null;
  if(method==='MOVE'){try{if(!req.headers.destination)throw Error();const dest=new URL(req.headers.destination,'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}moveTarget=route(dest.pathname);}catch{res.writeHead(400).end();return;}}
  const targets=moveTarget===null?[k]:[...new Set([k,moveTarget.toLowerCase()])];
- const blocked=metadata?'METADATA_BUSY':[...paths].some(x=>targets.some(y=>overlap(x,y)))?'PATH_BUSY':method==='DELETE'&&(writing||storage.queue.running)?'METADATA_BUSY':put&&writing>=MAX_WRITES?'RECEIVE_CAPACITY':null;
+ const blocked=metadata?'METADATA_BUSY':[...paths].some(x=>targets.some(y=>overlap(x,y)))?'PATH_BUSY':method==='DELETE'&&(writing||storage.queue.running)?'METADATA_BUSY':put&&writing>=(storage.performance?.writes||MAX_WRITES)?'RECEIVE_CAPACITY':null;
  if(blocked){rejectWrite(503,blocked,2);return;}writing++;for(const target of targets)paths.add(target);if(!put&&method!=='MKCOL')metadata=true;
  try{
  if(!p){res.writeHead(403).end();return;}
@@ -81,6 +81,6 @@ async function startDav(storage){
  });
  server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
- return {async moveFiles(moves,destination){if(stopping||storage.readOnly||storage.importing||storage.queue.paused||metadata)throw Error('METADATA_BUSY');const affected=moves.flatMap(m=>[m.from,m.to]);if([...paths].some(p=>affected.some(x=>overlap(p,x)))||storage.queue.jobs.some(j=>affected.some(x=>overlap(j.path,x))))throw Error('PATH_PENDING');metadata=true;writing++;try{await tree.moveFiles(moves,destination,storage.publishPath?record=>storage.publishPath(record):undefined);}finally{metadata=false;writing--;}} ,server,url:'http://127.0.0.1:'+server.address().port,secret,stop(){stopping=true;for(const s of sockets)s.destroy();server.close();},get writing(){return writing;},get receiving(){return receiving;},get prepared(){return prepared;},writeResults};
+ return {async moveFiles(moves,destination){if(stopping||storage.readOnly||storage.importing||storage.queue.paused||metadata)throw Error('METADATA_BUSY');const affected=moves.flatMap(m=>[m.from,m.to]);if([...paths].some(p=>affected.some(x=>overlap(p,x)))||storage.queue.jobs.some(j=>affected.some(x=>overlap(j.path,x))))throw Error('PATH_PENDING');metadata=true;writing++;for(const p of affected)paths.add(p.toLowerCase());try{await tree.moveFiles(moves,destination,storage.publishPath?record=>storage.publishPath(record):undefined);}finally{metadata=false;writing--;for(const p of affected)paths.delete(p.toLowerCase());}} ,server,url:'http://127.0.0.1:'+server.address().port,secret,stop(){stopping=true;for(const s of sockets)s.destroy();server.close();},get writing(){return writing;},get receiving(){return receiving;},get prepared(){return prepared;},writeResults};
 }
 module.exports={startDav,route};

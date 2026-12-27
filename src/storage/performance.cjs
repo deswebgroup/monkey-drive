@@ -1,0 +1,18 @@
+'use strict';
+const PROFILES=Object.freeze({
+ balanced:Object.freeze({id:'balanced',uploads:3,verifications:2,uploadWorkers:12,playbackUpload:2,verifyWidth:4,verifyPlayback:1,backgroundReads:8,writes:12}),
+ turbo:Object.freeze({id:'turbo',uploads:5,verifications:3,uploadWorkers:24,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:16}),
+ plex:Object.freeze({id:'plex',uploads:1,verifications:1,uploadWorkers:4,playbackUpload:1,verifyWidth:2,verifyPlayback:1,backgroundReads:2,writes:4})
+});
+const CACHE_CHOICES=['20','50','100','200','auto'];
+function profileFor(id){return Object.hasOwn(PROFILES,id)?PROFILES[id]:PROFILES.balanced;}
+function cacheGiB(value,free=0){return value==='auto'?Math.max(20,Math.min(200,Math.floor(Math.max(0,free/1024**3-10)/2))):Number(CACHE_CHOICES.includes(value)?value:'20');}
+function priority(activity,now=Date.now()){return (activity.playbacks||0)>0||now-(activity.lastRead||0)<15000;}
+function verificationWidth(profile,activity,cooldown,now=Date.now()){return Math.max(1,Math.min(priority(activity,now)?profile.verifyPlayback:profile.verifyWidth,cooldown.concurrency(12)));}
+class AdaptiveUpload{
+ constructor(profile){this.profile=profile;this.window=Math.min(12,profile.uploadWorkers);this.samples=0;this.mean=0;this.baseline=Infinity;}
+ limit(activity,cooldown,now=Date.now()){return cooldown.concurrency(Math.min(this.window,priority(activity,now)?this.profile.playbackUpload:this.profile.uploadWorkers));}
+ success(ms){if(!Number.isFinite(ms)||ms<0)return;this.mean=this.samples?this.mean*.9+ms*.1:ms;if(++this.samples%32)return;this.baseline=Math.min(this.baseline,Math.max(1,this.mean));if(this.mean>this.baseline*2.5){this.window=Math.max(1,Math.floor(this.window*.75));this.baseline=this.mean;}else this.window=Math.min(this.profile.uploadWorkers,this.window+2);}
+ failure(){this.window=Math.max(1,Math.floor(this.window/2));this.samples=0;this.mean=0;this.baseline=Infinity;}
+}
+module.exports={PROFILES,CACHE_CHOICES,profileFor,cacheGiB,priority,verificationWidth,AdaptiveUpload};

@@ -11,7 +11,7 @@ function summarize(msg){
 }
 class SyncInventory{
  constructor(now=Date.now){this.now=now;this.items=null;this.lastFull=0;this.high=0;}
- plan(incremental){return incremental&&this.items&&this.now()-this.lastFull<FULL_INTERVAL?{full:false,minId:this.high}:{full:true};}
+ plan(incremental,{deferFull=false}={}){return incremental&&this.items&&(deferFull||this.now()-this.lastFull<FULL_INTERVAL)?{full:false,minId:this.high}:{full:true};}
  prepare(plan,rows){const map=plan.full?new Map():new Map(this.items);for(const row of rows){const n=summarize(row);if(n)map.set(n.id,n);}let high=0;for(const id of map.keys())high=Math.max(high,id);return {map,high,full:plan.full,scanned:rows.length};}
  commit(result){this.items=result.map;this.high=result.high;if(result.full)this.lastFull=this.now();}
 }
