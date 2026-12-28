@@ -22,11 +22,19 @@ async function planImport(paths,destination,{folder=false,forbidden=()=>false,li
  for(const file of paths){if(typeof file!=='string'||!path.isAbsolute(file))throw Error('IMPORT_INVALID');await visit(file,destination?destination+'/'+path.basename(file):path.basename(file));}
  if(!items.length)throw Error('IMPORT_EMPTY');return items;
 }
-function validateTargets(storage,items){
- const existing=new Map(storage.tree.nodes.map(n=>[n.path.toLowerCase(),n]));
- const pending=new Set(storage.queue.jobs.map(j=>j.path.toLowerCase()));
- for(const item of items){const k=item.target.toLowerCase();if(existing.has(k)||pending.has(k))throw Error('IMPORT_CONFLICT');let p='';for(const seg of item.target.split('/').slice(0,-1)){p=p?p+'/'+seg:seg;if(existing.has(p.toLowerCase())&&!existing.get(p.toLowerCase()).dir)throw Error('IMPORT_CONFLICT');if(pending.has(p.toLowerCase()))throw Error('IMPORT_CONFLICT');}}
+function importConflicts(storage,items,windows=[]){
+ const existing=new Map(storage.tree.nodes.map(n=>[n.path.toLowerCase(),n])),pending=new Map(storage.queue.jobs.map(j=>[j.path.toLowerCase(),j]));const out=[];
+ const overlaps=(a,b)=>a===b||a.startsWith(b+'/')||b.startsWith(a+'/');
+ for(const item of items){const k=item.target.toLowerCase();let conflict=null;const job=pending.get(k),node=existing.get(k);
+  if(job)conflict={kind:job.state==='cancelado'?'cancelado':'pendiente',path:job.path,jobId:job.id};
+  else if(node)conflict={kind:node.dir?'carpeta existente':'archivo registrado',path:node.path};
+  else {let p='';for(const seg of item.target.split('/').slice(0,-1)){p=p?p+'/'+seg:seg;const parent=existing.get(p.toLowerCase()),j=pending.get(p.toLowerCase());if(parent&&!parent.dir){conflict={kind:'archivo en carpeta superior',path:parent.path};break;}if(j){conflict={kind:j.state==='cancelado'?'cancelado':'pendiente',path:j.path,jobId:j.id};break;}}
+   if(!conflict)for(const j of pending.values()){if(overlaps(k,j.path.toLowerCase())){conflict={kind:j.state==='cancelado'?'cancelado':'pendiente',path:j.path,jobId:j.id};break;}}}
+  if(!conflict){const w=windows.find(j=>overlaps(k,j.path.toLowerCase()));if(w)conflict={kind:'escritura Windows',path:w.path};}
+  if(conflict)out.push({...conflict,target:item.target});
+ }return out;
 }
+function validateTargets(storage,items){const conflicts=importConflicts(storage,items);if(conflicts.length){const e=Error('IMPORT_CONFLICT');e.conflicts=conflicts;throw e;}}
 async function stageMedia(storage,items,{space=diskSpace,onProgress=()=>{}}={}){
  validateTargets(storage,items);
  let staged=0;const budget=storage.writeBudget||{reserved:0};
@@ -51,4 +59,4 @@ async function stageMedia(storage,items,{space=diskSpace,onProgress=()=>{}}={}){
  }
  return {staged,total:items.length};
 }
-module.exports={planImport,validateTargets,stageMedia};
+module.exports={planImport,validateTargets,stageMedia,importConflicts};

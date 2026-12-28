@@ -138,3 +138,5 @@ body:has(.modern-page:not([hidden])) main{background:linear-gradient(145deg,#191
 
 /* 1.1.15 · unified transfer pipeline */
 .transfer-unit{display:inline-flex;align-items:center;padding:2px 7px;border:1px solid #ff85294a;border-radius:6px;background:#ff852912;color:#ffb77e;font-size:10px;font-weight:650;max-width:100%;overflow-wrap:anywhere}.transfer-name-line{flex-wrap:wrap;gap:6px}.pipeline-panel .history-line>span{overflow-wrap:anywhere}.transfer-main{min-width:0}
+
+.cancelled-heading{display:block;color:#ffb77e;font-size:12px;padding:9px 0 4px}.transfer-buttons{flex-wrap:wrap}.transfer-buttons small{font-size:11px;color:#b6beca;max-width:240px}.queue-row .transfer-buttons{flex-shrink:0}
