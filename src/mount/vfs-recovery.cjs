@@ -14,7 +14,7 @@ class VfsRecovery{
    if(!slots)break;
    if(item.uploading||item.vfsId===null||!Number.isSafeInteger(item.vfsId)||!(item.expiry>30)||!(item.tries>0)||!parentExists(item.path))continue;
    const key=item.path.toLowerCase(),j=byPath.get(key),w=writes.get(key),prior=this.attempts.get(item.vfsId);
-   if(j&&(['cancelado','completado','error'].includes(j.state)||j.cleanupBlocked||j.retryAt>now||j.size!==item.size))continue;
+   if(j&&(['cancelado','completado','error'].includes(j.state)||j.manualHold||j.cleanupBlocked||j.retryAt>now||j.size!==item.size))continue;
    // Only accelerate proven local contention, or one recovery probe for an old
    // queue entry from before the current mount. Never accelerate API errors,
    // disk errors, permanent conflicts or repeated unknown failures.
