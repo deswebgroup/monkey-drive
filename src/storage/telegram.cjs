@@ -99,7 +99,7 @@ class TelegramStorage{
  }
  async *read(entry,start,end,signal,{verification=false,preview=false,report=true}={}){
  this.downloads++;if(!verification&&!preview){this.playbacks++;this.lastRead=Date.now();}try{for(const {part:p,index,lo,hi} of segmentRanges(entry.parts,start,end)){
- yield* orderedRange({lo,hi,size:p.size,signal,width:preview?1:verification?()=>this.verificationConcurrency():()=>plexWidth(this.activity().downloads||this.downloads,this.readCooldown.concurrency(12)),load:async pos=>{
+ yield* orderedRange({lo,hi,size:p.size,signal,continuous:verification,width:preview?1:verification?()=>this.verificationConcurrency():()=>plexWidth(this.activity().downloads||this.downloads,this.readCooldown.concurrency(12)),load:async pos=>{
  if(!verification&&!preview)this.lastRead=Date.now();signal?.throwIfAborted();
  const fetchBlock=readSignal=>{this.readPool.max=this.readCooldown.concurrency(12);this.readPool.backgroundLimit=priority(this.activity())?Math.min(2,this.performance.backgroundReads):this.performance.backgroundReads;return this.readPool.run(async()=>{readSignal?.throwIfAborted();
  let b;try{b=await this.guardedRead(()=>remoteBlock({client:this.client,Api,bigInt,document:fresh=>this.document(p,fresh),offset:pos,size:p.size,block:BLOCK}));}catch(e){if(entry.parts.length===1||errorCode(e)==='FLOOD_WAIT')throw e;const chunks=[];try{for await(const chunk of this.libraryRead(p,pos,Math.min(p.size-1,pos+BLOCK-1),readSignal))chunks.push(chunk);b=Buffer.concat(chunks);}catch(cause){throw segmentError(cause,index,pos,'GramJS');}}this.downSamples.push({t:Date.now(),n:b.length,verification,preview});return b;

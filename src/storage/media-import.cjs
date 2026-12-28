@@ -29,10 +29,10 @@ function validateTargets(storage,items){
 }
 async function stageMedia(storage,items,{space=diskSpace,onProgress=()=>{}}={}){
  validateTargets(storage,items);
- let staged=0;
+ let staged=0;const budget=storage.writeBudget||{reserved:0};
  for(const item of items){
-  try{
-   if(!canStage((await space(storage.spool)).free-(storage.writeBudget?.reserved||0),item.size))throw Error('STAGING_SPACE');
+  let reserved=0;try{
+   if(!canStage((await space(storage.spool)).free-budget.reserved,item.size))throw Error('STAGING_SPACE');budget.reserved+=item.size;reserved=item.size;
    validateTargets(storage,[item]);const before=await fs.lstat(item.file);
    if(!before.isFile()||before.isSymbolicLink()||before.size!==item.size||before.mtimeMs!==item.mtimeMs)throw Error('LOCAL_CHANGED');
    const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
@@ -47,7 +47,7 @@ async function stageMedia(storage,items,{space=diskSpace,onProgress=()=>{}}={}){
     // remove a staged file while a manifest or in-memory job might own it.
     if(!owned&&!storage.queue.jobs.some(j=>j.id===id)){let manifest=false;try{await fs.access(path.join(storage.spool,id+'.json'));manifest=true;}catch(e){if(e.code!=='ENOENT')manifest=true;}if(!manifest)await fs.rm(temp,{force:true});}
    }
-  }catch(error){return {staged,total:items.length,error};}
+  }catch(error){return {staged,total:items.length,error};}finally{budget.reserved-=reserved;}
  }
  return {staged,total:items.length};
 }
