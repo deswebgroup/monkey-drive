@@ -140,3 +140,5 @@ body:has(.modern-page:not([hidden])) main{background:linear-gradient(145deg,#191
 .transfer-unit{display:inline-flex;align-items:center;padding:2px 7px;border:1px solid #ff85294a;border-radius:6px;background:#ff852912;color:#ffb77e;font-size:10px;font-weight:650;max-width:100%;overflow-wrap:anywhere}.transfer-name-line{flex-wrap:wrap;gap:6px}.pipeline-panel .history-line>span{overflow-wrap:anywhere}.transfer-main{min-width:0}
 
 .cancelled-heading{display:block;color:#ffb77e;font-size:12px;padding:9px 0 4px}.transfer-buttons{flex-wrap:wrap}.transfer-buttons small{font-size:11px;color:#b6beca;max-width:240px}.queue-row .transfer-buttons{flex-shrink:0}
+
+.unit-hold-notice{border:1px solid #ff852959;background:#ff85290e;border-radius:9px;padding:8px 11px;margin:8px 0}.unit-hold-notice[hidden]{display:none!important}.unit-hold-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:5px 0;color:#ffbd8d;font-size:12px}.unit-hold-row span{flex:1}.unit-hold-row button{flex-shrink:0}@media(max-width:700px){.unit-hold-row{flex-wrap:wrap}}

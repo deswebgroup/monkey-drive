@@ -2,7 +2,7 @@ name: Compilar Monkey Drive Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'develop/1.1.1', 'develop/1.1.3']
+    branches: [main, 'develop/1.1.1', 'develop/1.1.3', 'develop/1.1.17']
     paths:
       - 'src/**'
       - 'test/**'
@@ -33,6 +33,8 @@ jobs:
       - name: Preparar dependencias oficiales
         shell: pwsh
         run: ./build/vendor.ps1
+      - name: Regresión de pausa, restauración y reanudación multiunidad
+        run: node --test --test-timeout=30000 test/multi-resume-1117.test.cjs
       - name: Pruebas
         run: npm test
       - name: Compilar instalador x64
