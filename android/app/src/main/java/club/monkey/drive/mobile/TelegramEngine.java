@@ -5,6 +5,9 @@ import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.os.StatFs;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.util.LruCache;
 import org.drinkless.tdlib.Client;
 import org.drinkless.tdlib.TdApi;
 import org.json.JSONObject;
@@ -26,6 +29,8 @@ final class TelegramEngine {
  private volatile JSONObject credentials;
  private volatile long waitUntil=0;
  private final Map<Long,Unit> units=new ConcurrentHashMap<>();
+ private final LruCache<Long,Bitmap> avatars=new LruCache<>(32);
+ Bitmap avatar(long id){synchronized(sessionLock){return ready()&&linked.containsKey(id)?avatars.get(id):null;}}
  private final Object rangeLock=new Object(),sessionLock=new Object(),syncLock=new Object();
  private final ExecutorService restoration=Executors.newSingleThreadExecutor();
  private final Map<Long,LinkedUnits.Link> linked=new LinkedHashMap<>();
@@ -49,7 +54,7 @@ final class TelegramEngine {
   finally{synchronized(sessionLock){if(generation==token)restoring=false;}changed();}
  }
  void retryRestore(){synchronized(sessionLock){if(!ready()||restoring||account>0)return;restoring=true;long token=generation;restoration.execute(()->restoreLinked(token));}changed();}
- void unlink(long id)throws Exception{synchronized(syncLock){synchronized(sessionLock){if(!ready()||account<=0)throw new IOException("Cuenta no disponible");Map<Long,LinkedUnits.Link> next=new LinkedHashMap<>(linked);next.remove(id);vault.write(LinkedUnits.slot(account),LinkedUnits.encode(next.values()));linked.clear();linked.putAll(next);units.remove(id);linkStatus.remove(id);}}changed();}
+ void unlink(long id)throws Exception{synchronized(syncLock){synchronized(sessionLock){if(!ready()||account<=0)throw new IOException("Cuenta no disponible");Map<Long,LinkedUnits.Link> next=new LinkedHashMap<>(linked);next.remove(id);vault.write(LinkedUnits.slot(account),LinkedUnits.encode(next.values()));linked.clear();linked.putAll(next);units.remove(id);avatars.remove(id);linkStatus.remove(id);}}changed();}
 
  private TelegramEngine(Context c){context=c;vault=new Vault(c);}
  volatile Runnable listener=()->{};
@@ -65,11 +70,11 @@ final class TelegramEngine {
  private void update(TdApi.Object o){
   if(!(o instanceof TdApi.UpdateAuthorizationState))return;
   boolean wasReady=ready();auth=((TdApi.UpdateAuthorizationState)o).authorizationState;error="";
-  synchronized(sessionLock){if(!ready()){if(wasReady||account>0||restoring)generation++;account=0;restoring=false;linked.clear();linkStatus.clear();units.clear();}else if(!wasReady){long token=++generation;restoring=true;restoration.execute(()->restoreLinked(token));}}
+  synchronized(sessionLock){if(!ready()){if(wasReady||account>0||restoring)generation++;account=0;restoring=false;linked.clear();linkStatus.clear();units.clear();avatars.evictAll();}else if(!wasReady){long token=++generation;restoring=true;restoration.execute(()->restoreLinked(token));}}
   if(auth instanceof TdApi.AuthorizationStateWaitTdlibParameters){
    try{
     TdApi.SetTdlibParameters p=new TdApi.SetTdlibParameters();File db=new File(context.getNoBackupFilesDir(),"telegram");File cache=new File(context.getNoBackupFilesDir(),"telegram-files");if(!db.mkdirs()&&!db.isDirectory()||!cache.mkdirs()&&!cache.isDirectory())throw new IOException("Directorio inaccesible");
-    p.databaseDirectory=db.getAbsolutePath();p.filesDirectory=cache.getAbsolutePath();p.databaseEncryptionKey=Base64.decode(credentials.getString("db"),Base64.NO_WRAP);p.useFileDatabase=true;p.useChatInfoDatabase=true;p.useMessageDatabase=true;p.useSecretChats=false;p.apiId=credentials.getInt("id");p.apiHash=credentials.getString("hash");p.systemLanguageCode="es";p.deviceModel="Monkey Drive Android";p.systemVersion=android.os.Build.VERSION.RELEASE;p.applicationVersion="1.1.4";
+    p.databaseDirectory=db.getAbsolutePath();p.filesDirectory=cache.getAbsolutePath();p.databaseEncryptionKey=Base64.decode(credentials.getString("db"),Base64.NO_WRAP);p.useFileDatabase=true;p.useChatInfoDatabase=true;p.useMessageDatabase=true;p.useSecretChats=false;p.apiId=credentials.getInt("id");p.apiHash=credentials.getString("hash");p.systemLanguageCode="es";p.deviceModel="Monkey Drive Android";p.systemVersion=android.os.Build.VERSION.RELEASE;p.applicationVersion=BuildConfig.VERSION_NAME;
     Client c=client;if(c==null){new Thread(()->{for(int i=0;i<100&&client==null;i++)try{Thread.sleep(20);}catch(InterruptedException ignored){}if(client!=null)client.send(p,this::authResult);}).start();}else c.send(p,this::authResult);
    }catch(Exception e){error="No se pudo inicializar la sesión protegida";}
   }else if(auth instanceof TdApi.AuthorizationStateClosed){units.clear();client=null;}
@@ -84,7 +89,7 @@ final class TelegramEngine {
   if(System.currentTimeMillis()<waitUntil)throw new IOException("Telegram solicita esperar antes de reintentar");
   CompletableFuture<TdApi.Object> future=new CompletableFuture<>();c.send(function,future::complete);TdApi.Object r;
   try{r=future.get(timeout,TimeUnit.SECONDS);}catch(TimeoutException e){throw new IOException("Tiempo de espera de Telegram agotado");}
-  if(r instanceof TdApi.Error e){if(e.code==429||e.code==420){java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:FLOOD_WAIT_|retry after |wait of )(\\d+)",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(e.message==null?"":e.message);long s=m.find()?Long.parseLong(m.group(1)):30;waitUntil=System.currentTimeMillis()+Math.max(1,s)*1000;throw new IOException("Telegram solicita esperar "+s+" s");}throw new IOException("Telegram RPC "+e.code);}
+  if(r instanceof TdApi.Error e){if(e.code==429||e.code==420){java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:FLOOD_(?:PREMIUM_)?WAIT_|retry after |wait of )(\\d+)",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(e.message==null?"":e.message);long s=m.find()?Long.parseLong(m.group(1)):30;s=Math.min(s,86400L*365);synchronized(sessionLock){waitUntil=Math.max(waitUntil,System.currentTimeMillis()+Math.max(1,s)*1000);}throw new IOException("Telegram solicita esperar "+s+" s");}throw new IOException("Telegram RPC "+e.code);}
   return r;
  }
  List<Channel> channels()throws Exception{
@@ -107,6 +112,7 @@ final class TelegramEngine {
   else if(m.content instanceof TdApi.MessageVideo v){text=v.caption.text;name=v.video.fileName;mime=v.video.mimeType;file=v.video.video;}
   return new LibraryIndex.Message(id,text,name,mime,file==null?0:file.size,file==null?0:file.id);
  }
+ void syncLinked()throws Exception{List<SavedUnit> list=savedUnits();int failures=0;for(SavedUnit u:list){if(!ready())throw new IOException("Sesión cerrada");if(System.currentTimeMillis()<waitUntil)throw new IOException("Telegram solicita esperar antes de continuar. Los índices anteriores se conservan.");try{sync(new Channel(u.id(),u.title()));}catch(Exception ex){failures++;}}if(failures>0)throw new IOException(failures+" unidades no pudieron sincronizarse. Sus índices anteriores se conservaron.");}
  void sync(Channel channel)throws Exception{
   synchronized(syncLock){
    long token,owner;synchronized(sessionLock){if(!ready()||account<=0)throw new IOException("La sesión aún se está recuperando");token=generation;owner=account;if(linked.containsKey(channel.id()))linkStatus.put(channel.id(),"Sincronizando…");}
@@ -123,11 +129,17 @@ final class TelegramEngine {
    TdApi.Messages result=(TdApi.Messages)call(new TdApi.GetChatHistory(channel.id(),from,0,100,false),40);
    if(result.messages.length==0){LibraryIndex library=LibraryIndex.build(messages.values());synchronized(sessionLock){if(!ready()||generation!=token||account!=owner)throw new IOException("Sesión cerrada");
     Map<Long,LinkedUnits.Link> next=new LinkedHashMap<>(linked);next.put(channel.id(),new LinkedUnits.Link(channel.id(),chat.title));
-    vault.write(LinkedUnits.slot(owner),LinkedUnits.encode(next.values()));linked.clear();linked.putAll(next);units.put(channel.id(),new Unit(channel.id(),chat.title,library));linkStatus.put(channel.id(),"Sincronizada");}changed();return;}
+    vault.write(LinkedUnits.slot(owner),LinkedUnits.encode(next.values()));linked.clear();linked.putAll(next);units.put(channel.id(),new Unit(channel.id(),chat.title,library));linkStatus.put(channel.id(),"Sincronizada");}changed();refreshAvatar(chat,token,owner);return;}
    long oldest=Long.MAX_VALUE;for(TdApi.Message m:result.messages){if(m.chatId!=channel.id())throw new IOException("Canal inconsistente");oldest=Math.min(oldest,m.id);LibraryIndex.Message record=message(m);if(record!=null)messages.put(record.id(),record);}
    if(from!=0&&oldest>=from)throw new IOException("Historial no avanzó; índice anterior conservado");from=oldest;
   }throw new IOException("Historial demasiado grande; índice anterior conservado");
  }
+ private void refreshAvatar(TdApi.Chat chat,long token,long owner){
+  // Miniature is supplied by TDLib; download only the small photo if needed, never a video or full image.
+  Bitmap image=null;try{if(chat.photo!=null){if(chat.photo.minithumbnail!=null&&chat.photo.minithumbnail.data!=null){byte[] bytes=chat.photo.minithumbnail.data;if(bytes.length<=65536)image=decodeAvatar(bytes,null);}if(image==null&&chat.photo.small!=null){TdApi.File file=chat.photo.small;if(file.size<=1024*1024L&&file.expectedSize<=1024*1024L){if(file.local==null||!file.local.isDownloadingCompleted)file=(TdApi.File)call(new TdApi.DownloadFile(file.id,1,0,0,true),10);if(file.local!=null&&file.local.isDownloadingCompleted){File local=new File(file.local.path).getCanonicalFile(),root=context.getNoBackupFilesDir().getCanonicalFile();if(local.getPath().startsWith(root.getPath()+File.separator)&&local.isFile()&&local.length()<=1024*1024L)image=decodeAvatar(null,local.getPath());}}}}}catch(Exception ignored){/* cosmetic only; index stays committed */}
+  synchronized(sessionLock){if(!ready()||generation!=token||account!=owner||!linked.containsKey(chat.id))return;if(image!=null)avatars.put(chat.id,image);else if(chat.photo==null)avatars.remove(chat.id);}changed();
+ }
+ private Bitmap decodeAvatar(byte[] bytes,String path){BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;if(bytes!=null)BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);else BitmapFactory.decodeFile(path,o);if(o.outWidth<=0||o.outHeight<=0||o.outWidth>2048||o.outHeight>2048)return null;o.inSampleSize=1;while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>192)o.inSampleSize*=2;o.inJustDecodeBounds=false;return bytes!=null?BitmapFactory.decodeByteArray(bytes,0,bytes.length,o):BitmapFactory.decodeFile(path,o);}
  int read(long unitId,LibraryIndex.Node node,long offset,int size,byte[] bytes)throws Exception{
   if(offset<0||size<0||size>bytes.length)throw new IOException("Rango inválido");if(offset>=node.size())return 0;int wanted=(int)Math.min(size,node.size()-offset),done=0;long base=0;
   synchronized(rangeLock){if(unit(unitId)==null)throw new IOException("Unidad no disponible");for(LibraryIndex.Part part:node.parts()){long end=Math.addExact(base,part.size());if(offset+done>=end){base=end;continue;}while(done<wanted&&offset+done<end){long pos=offset+done-base;int n=(int)Math.min(Math.min(wanted-done,end-(offset+done)),256*1024);

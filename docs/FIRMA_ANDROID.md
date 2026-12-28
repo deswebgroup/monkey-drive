@@ -60,3 +60,5 @@ Comparar la huella SHA-256 con el registro (ignorando mayúsculas y separadores)
 | Fecha | Versión | Estado |
 |---|---|---|
 | 2026-12-26 | Android 1.1.4 / 114 | Firma local confirmada por captura; certificado RSA, v2/v3 válidos. Hash de APK final no aportado. Instalación y prueba real pendientes de confirmación. |
+
+| 2026-12-28 | Android 1.1.14 / 124 | APK sin firma pendiente de CI; usar mismo JKS y alias, comparar huella antes de instalar. |
