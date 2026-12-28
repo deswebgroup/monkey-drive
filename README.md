@@ -148,3 +148,11 @@ Referencia histórica: Alpha 17 d5d0f1651516d57d9e5b19a070fa929d83d18077, cola d
 Ejecuta `npm test` y `node test/bench-upload.cjs` con Node 22 o posterior y las dependencias instaladas. Se requiere espacio local para el archivo de prueba y las pruebas de WebDAV requieren más de 10 GiB libres en el volumen temporal. El ensayo usa datos sintéticos y un transporte simulado. Mide las lecturas y escrituras del envío desde la cola, sin incluir la recepción WebDAV, la huella previa, la verificación remota ni la latencia de Internet.
 
 Referencias de Telegram en [transferencia de archivos](https://core.telegram.org/api/files) y [gestión de errores](https://core.telegram.org/api/errors).
+
+## Windows 1.1.23 — control de envíos y restauración
+
+Inteligente y Equilibrado reciben hasta dos transferencias de Rclone por unidad, con un envío y una verificación simultáneos compartidos entre unidades. Alto rendimiento mantiene el paralelismo opcional. La recepción en disco sigue protegiendo las copias pendientes.
+
+El envío comienza con un bloque en vuelo. Un rechazo de Telegram reduce el ritmo de los siguientes bloques y conserva el plazo solicitado más largo sin multiplicarlo. La espera de los bloques de subida está separada del control de lecturas. Un límite persistente de Telegram puede seguir impidiendo terminar la carga.
+
+Si aparece PATH_CANCELLED, abre Transferencias y revisa Canceladas. Usa Restaurar carga para probar con un archivo. Puedes restaurar las cargas canceladas de una carpeta con el botón del grupo. La acción pide confirmación y comprueba cada temporal. Reanudar todo conserva las cancelaciones. Liberar ruta descarta el temporal y no sirve para reanudar.

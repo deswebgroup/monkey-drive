@@ -1,10 +1,10 @@
 'use strict';
 const {setTimeout:sleep}=require('node:timers/promises');
 const PROFILES=Object.freeze({
- auto:Object.freeze({id:'auto',uploads:3,verifications:3,uploadWorkers:12,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:16}),
- balanced:Object.freeze({id:'balanced',uploads:3,verifications:3,uploadWorkers:12,playbackUpload:2,verifyWidth:4,verifyPlayback:1,backgroundReads:8,writes:12}),
- turbo:Object.freeze({id:'turbo',uploads:3,verifications:3,uploadWorkers:12,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:16}),
- plex:Object.freeze({id:'plex',uploads:1,verifications:1,uploadWorkers:4,playbackUpload:1,verifyWidth:2,verifyPlayback:1,backgroundReads:2,writes:4})
+ auto:Object.freeze({id:'auto',uploads:1,verifications:1,uploadWorkers:6,playbackUpload:3,verifyWidth:2,verifyPlayback:2,backgroundReads:10,writes:2}),
+ balanced:Object.freeze({id:'balanced',uploads:1,verifications:1,uploadWorkers:6,playbackUpload:2,verifyWidth:2,verifyPlayback:1,backgroundReads:8,writes:2}),
+ turbo:Object.freeze({id:'turbo',uploads:3,verifications:3,uploadWorkers:12,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:4}),
+ plex:Object.freeze({id:'plex',uploads:1,verifications:1,uploadWorkers:4,playbackUpload:1,verifyWidth:2,verifyPlayback:1,backgroundReads:2,writes:2})
 });
 const CACHE_CHOICES=['20','50','100','200','auto'];
 function profileFor(id){return Object.hasOwn(PROFILES,id)?PROFILES[id]:PROFILES.balanced;}
@@ -24,6 +24,6 @@ function speedTarget(n){return Number.isInteger(n)&&n>=10&&n<=1000?n:1000;}
 class UploadPacer{
  constructor(mbps=1000){this.mbps=speedTarget(mbps);this.next=0;}
  configure(n){this.mbps=speedTarget(n);this.next=0;}
- async wait(bytes,signal){signal?.throwIfAborted();const now=Date.now(),at=Math.max(now-16,this.next);this.next=at+bytes*8/(this.mbps*1000);const delay=Math.max(0,at-now);if(delay>0)await sleep(Math.ceil(delay),undefined,{signal});signal?.throwIfAborted();}
+ async wait(bytes,signal,limit=Infinity){signal?.throwIfAborted();const now=Date.now(),at=Math.max(now,this.next);this.next=at+bytes*8/(Math.min(limit,this.mbps)*1000);const delay=Math.max(0,at-now);if(delay>0)await sleep(Math.ceil(delay),undefined,{signal});signal?.throwIfAborted();}
 }
 module.exports={PROFILES,CACHE_CHOICES,profileFor,cacheGiB,priority,priorityActivity,verificationWidth,AdaptiveUpload,UploadPacer,speedTarget};

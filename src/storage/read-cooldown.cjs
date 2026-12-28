@@ -9,19 +9,26 @@ function floodSeconds(e){
 }
 function floodKind(e){const raw=[e?.name,e?.errorMessage,e?.code,e?.message,e?.segment?.reason].filter(Boolean).join(' ');return /FLOOD_PREMIUM_WAIT|FloodPremiumWaitError/i.test(raw)?'FLOOD_PREMIUM_WAIT':'FLOOD_WAIT';}
 class ReadCooldown{
- constructor(now=Date.now){this.now=now;this.until=0;this.kind='FLOOD_WAIT';this.events=0;this.source='';this.seen=new WeakSet();this.uploadStrikes=0;this.uploadUntil=0;}
+ constructor(now=Date.now){this.now=now;this.until=0;this.kind='FLOOD_WAIT';this.events=0;this.source='';this.seen=new WeakSet();this.accepted=0;this.requestedSeconds=0;this.recoveryMbps=4;this.uploadUntil=0;}
  observe(e,source=''){const seconds=floodSeconds(e);if(seconds===null)return null;if(e.cooldownGate===this||this.seen.has(e))return seconds;this.seen.add(e);e.cooldownGate=this;this.events++;const until=this.now()+seconds*1000;if(until>=this.until){this.until=until;this.kind=floodKind(e);this.source=source||'Telegram';}return seconds;}
- // Shared by all drives. Count one rejection per wave, not one per RPC.
+ // Respect the longest outstanding server deadline. Reduce throughput
+ // after a rejection instead of adding an exponential local wait.
  observeUpload(e,method){
   if(e.localCooldown||this.seen.has(e)||floodSeconds(e)===null)return;
-  const now=this.now(),previous=this.uploadUntil;
+  const now=this.now();
+  if(now>=this.uploadUntil){
+   this.recoveryMbps=this.uploadUntil&&this.accepted<8&&now-this.uploadUntil<60000?Math.max(0.5,this.recoveryMbps/2):4;
+  }
   const seconds=this.observe(e,method);
-  if(now>=previous){
-   this.uploadStrikes=previous&&now-previous<120000?Math.min(5,this.uploadStrikes+1):1;
-   const delay=Math.max(seconds,Math.min(120,10*2**(this.uploadStrikes-1)));
-   this.uploadUntil=now+delay*1000+1000;
-  }else this.uploadUntil=Math.max(previous,now+seconds*1000+1000);
-  if(this.uploadUntil>=this.until){this.until=this.uploadUntil;this.source=method;this.kind=floodKind(e);}
+  if(this.until>this.uploadUntil)this.requestedSeconds=seconds;
+  this.uploadUntil=this.until;
+  this.accepted=0;
+ }
+ uploadAccepted(){if(this.now()>=this.until)this.accepted++;}
+ rateLimit(){
+  if(!this.uploadUntil)return this.accepted<8?16:Infinity;
+  const ramp=this.accepted<8?1:this.accepted<32?2:this.accepted<96?4:this.accepted<192?8:Infinity;
+  return this.recoveryMbps*ramp;
  }
  uploadLimit(max){
   if(!this.uploadUntil)return max;

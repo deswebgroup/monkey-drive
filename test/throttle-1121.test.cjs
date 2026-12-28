@@ -23,11 +23,11 @@ test('una oleada de 12 rechazos baja a un bloque y la recuperación es gradual',
  const {gate,advance}=clock();
  const reject=n=>gate.observeUpload(Error('FLOOD_WAIT_'+n),'upload.saveBigFilePart');
  for(let i=0;i<12;i++)reject(i%2?14:15);
- assert.equal(gate.until-gate.now(),16000);
+ assert.equal(gate.until-gate.now(),15000);
  await gate.wait();
  assert.equal(gate.uploadLimit(12),1);
- for(const seconds of [21,41,81,121,121]){
-  reject(15);
+ for(const seconds of [15,14,16,15,15]){
+  reject(seconds);
   assert.equal(gate.until-gate.now(),seconds*1000);
   await gate.wait();
  }
@@ -92,7 +92,7 @@ test('tres cargas nativas comparten una sola solicitud tras el rechazo y no dupl
   assert.ok(!accepted.has(key));accepted.add(key);
   return true;
  }}),sendFile:async()=>({id:++documents,document:{size}})},'peer',{});
- s.readCooldown=gate;s.detectLimit=async()=>s.limit;s.uploadPacer.wait=async()=>{};
+ s.configurePerformance('turbo');s.uploadCooldown=gate;s.detectLimit=async()=>s.limit;s.uploadPacer.wait=async()=>{};
  await Promise.all([1,2,3].map(i=>s.uploadFile(file,'Movies',i+'.mkv',{id:String(i)})));
  assert.equal(peak,1);assert.equal(documents,3);assert.equal(calls,70);assert.equal(accepted.size,69);
 });

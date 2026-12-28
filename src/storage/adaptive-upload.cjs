@@ -23,7 +23,7 @@ async function sendParts({size,onlyPart,read,send,signal,workers,onProgress=()=>
     const real=!e.localCooldown;cooldown.observe(e,method);if(real){onFlood(e,{stage:'subida de bloques',method,block:index+1,blocks:count,offset:index*BLOCK});floods++;}
     onWait(cooldown.until);
     // Preserve acknowledged blocks and fileId during ordinary throttling. A long no-progress episode is surfaced rather than silently spinning forever.
-    if(real&&(floods>=12||now()-lastProgress>=15*60*1000))throw annotate(e,{stage:'subida de bloques',method,block:index+1,blocks:count,offset:index*BLOCK});
+    if(real&&floods>=12&&now()-lastProgress>=15*60*1000)throw annotate(e,{stage:'subida de bloques',method,block:index+1,blocks:count,offset:index*BLOCK});
    }
   }
   bytes+=expected;lastProgress=now();onProgress(bytes,size);
