@@ -1,7 +1,7 @@
 'use strict';
 const {setTimeout:wait}=require('node:timers/promises');
 const {floodSeconds}=require('./read-cooldown.cjs');
-const UPLOADS=3,VERIFICATIONS=2,MAX_JOBS=UPLOADS+VERIFICATIONS,MAX_WRITES=MAX_JOBS+3,MAX_RETRIES=4;
+const UPLOADS=3,VERIFICATIONS=3,MAX_JOBS=UPLOADS+VERIFICATIONS,MAX_WRITES=MAX_JOBS+3,MAX_RETRIES=4;
 class StagePool{
  constructor(max){this.max=max;this.active=0;this.waiting=[];}
  async run(fn,signal){

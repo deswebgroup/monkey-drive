@@ -8,7 +8,8 @@ const {receipt,matches,sameIds}=require('./verified-receipt.cjs');
 async function atomic(file,data){const tmp=file+'.'+randomUUID()+'.tmp';try{const h=await fs.open(tmp,'wx');try{await h.writeFile(JSON.stringify(data));await h.sync();}finally{await h.close();}await fs.rename(tmp,file);}finally{await fs.rm(tmp,{force:true});}}
 async function fingerprint(file,signal){const h=createHash('sha256');for await(const b of createReadStream(file,{signal}))h.update(b);return h.digest('hex');}
 class Queue{
- constructor(storage){this.storage=storage;this.jobs=[];this.active=new Map();this.runningPromises=new Map();this.paused=false;this.history=[];this.historyTail=Promise.resolve();this.uploadStage=new StagePool(1);this.verifyStage=new StagePool(1);this.remoteStage=new StagePool(2);this.resuming=false;this.manualHold=false;this.heldPaths=new Set();this.controlTail=Promise.resolve();this.saveTails=new Map();}
+ constructor(storage){this.storage=storage;this.jobs=[];this.active=new Map();this.runningPromises=new Map();this.paused=false;this.history=[];this.historyTail=Promise.resolve();this.uploadStage=new StagePool(UPLOADS);this.verifyStage=new StagePool(VERIFICATIONS);this.remoteStage=new StagePool(MAX_JOBS);this.resuming=false;this.manualHold=false;this.heldPaths=new Set();this.controlTail=Promise.resolve();this.saveTails=new Map();}
+ configureStages(profile){const uploads=Math.min(UPLOADS,Math.max(1,profile.uploads)),verifications=Math.min(VERIFICATIONS,Math.max(1,profile.verifications));this.uploadStage.max=uploads;this.verifyStage.max=verifications;this.remoteStage.max=uploads+verifications;this.uploadStage.pump();this.verifyStage.pump();this.remoteStage.pump();}
  get maxJobs(){return this.storage.performance?this.storage.performance.uploads+this.storage.performance.verifications:MAX_JOBS;}
  get running(){return this.active.size>0;}
  get committing(){return [...this.active.values()].some(a=>a.committing);}

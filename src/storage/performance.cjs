@@ -1,9 +1,9 @@
 'use strict';
 const {setTimeout:sleep}=require('node:timers/promises');
 const PROFILES=Object.freeze({
- auto:Object.freeze({id:'auto',uploads:5,verifications:3,uploadWorkers:24,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:16}),
- balanced:Object.freeze({id:'balanced',uploads:3,verifications:2,uploadWorkers:12,playbackUpload:2,verifyWidth:4,verifyPlayback:1,backgroundReads:8,writes:12}),
- turbo:Object.freeze({id:'turbo',uploads:5,verifications:3,uploadWorkers:24,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:16}),
+ auto:Object.freeze({id:'auto',uploads:3,verifications:3,uploadWorkers:12,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:16}),
+ balanced:Object.freeze({id:'balanced',uploads:3,verifications:3,uploadWorkers:12,playbackUpload:2,verifyWidth:4,verifyPlayback:1,backgroundReads:8,writes:12}),
+ turbo:Object.freeze({id:'turbo',uploads:3,verifications:3,uploadWorkers:12,playbackUpload:3,verifyWidth:6,verifyPlayback:2,backgroundReads:10,writes:16}),
  plex:Object.freeze({id:'plex',uploads:1,verifications:1,uploadWorkers:4,playbackUpload:1,verifyWidth:2,verifyPlayback:1,backgroundReads:2,writes:4})
 });
 const CACHE_CHOICES=['20','50','100','200','auto'];
@@ -13,7 +13,7 @@ function priorityActivity(activity,plexPriority){return plexPriority?activity:{.
 function priority(activity,now=Date.now()){return (activity.playbacks||0)>0||((activity.lastRead||0)>0&&now-activity.lastRead<15000);}
 function verificationWidth(profile,activity,cooldown,now=Date.now()){return Math.max(1,Math.min(priority(activity,now)?profile.verifyPlayback:profile.verifyWidth,cooldown.concurrency(12)));}
 class AdaptiveUpload{
- constructor(profile){this.profile=profile;this.window=Math.min(profile.id==='auto'?8:12,profile.uploadWorkers);this.samples=0;this.mean=0;this.baseline=Infinity;this.lastFailure=-Infinity;this.sequentialWindow=2;this.sequentialSamples=0;this.sequentialGrowth=0;}
+ constructor(profile){this.profile=profile;this.window=Math.min(12,profile.uploadWorkers);this.samples=0;this.mean=0;this.baseline=Infinity;this.lastFailure=-Infinity;this.sequentialWindow=2;this.sequentialSamples=0;this.sequentialGrowth=0;}
  limit(activity,cooldown,now=Date.now()){return cooldown.concurrency(Math.min(this.window,priority(activity,now)?this.profile.playbackUpload:this.profile.uploadWorkers));}
  sequentialLimit(cooldown,now=Date.now()){return Math.min(this.sequentialWindow,cooldown.until>0&&now-cooldown.until<10000?1:6);}
  sequentialSuccess(now=Date.now()){if(++this.sequentialSamples>=128&&now-this.sequentialGrowth>=30000&&now-this.lastFailure>=60000){this.sequentialWindow=Math.min(6,this.sequentialWindow+1);this.sequentialSamples=0;this.sequentialGrowth=now;}}
