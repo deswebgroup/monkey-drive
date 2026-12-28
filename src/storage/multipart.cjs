@@ -3,7 +3,7 @@ const {createHash}=require('node:crypto');
 const {setTimeout:wait}=require('node:timers/promises');
 const {validParts,total,recoveryError}=require('./recovery.cjs');
 const {BLOCK}=require('./parallel-read.cjs');
-const {floodSeconds}=require('./read-cooldown.cjs');
+const {floodSeconds,floodKind}=require('./read-cooldown.cjs');
 function* segmentRanges(parts,start,end){
  let base=0;
  for(let index=0;index<parts.length;index++){
@@ -21,7 +21,7 @@ function errorCode(e){
  return match?match[0]:'READ_FAILED';
 }
 function segmentError(cause,index,offset,method){
- const e=recoveryError('SEGMENT_READ_FAILED');e.segment={index,offset,method,reason:errorCode(cause),seconds:floodSeconds(cause)};return e;
+ const e=recoveryError('SEGMENT_READ_FAILED');e.segment={index,offset,method,reason:floodSeconds(cause)!==null?floodKind(cause):errorCode(cause),seconds:floodSeconds(cause)};return e;
 }
 // Bounded streaming alternative to raw GetFile. GramJS manages its sender,
 // DC and request iterator. No temporary media file or whole-file buffer.
