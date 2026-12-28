@@ -16,4 +16,17 @@ async function mountOnLogin({connected,mounted,available,stopping,mount,onStage=
  if(!available){onStage('error','No se encontró Rclone. Revisa la instalación.');return false;}
  try{await mount();return true;}catch{ return false; }
 }
-module.exports={restoreAndMount,mountOnLogin};
+// Independent mounts, in configured order. A failure on one drive is not fatal to others.
+async function mountAllOnLogin({units,canContinue,isMounted,mount,onProgress=()=>{},onFailure=()=>{}}){
+ const result={mounted:[],failed:[],skipped:[]},seen=new Set();
+ for(const unit of units){
+  if(seen.has(unit.id))continue;seen.add(unit.id);
+  if(!canContinue()){result.skipped.push(unit.drive);continue;}
+  if(isMounted(unit)){result.mounted.push(unit.drive);continue;}
+  onProgress(unit,result);
+  try{await mount(unit);if(!isMounted(unit))throw Error('MOUNT_NOT_READY');result.mounted.push(unit.drive);}
+  catch(e){result.failed.push(unit.drive);onFailure(unit,e);}
+ }
+ return result;
+}
+module.exports={restoreAndMount,mountOnLogin,mountAllOnLogin};
