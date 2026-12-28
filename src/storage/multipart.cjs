@@ -21,7 +21,7 @@ function errorCode(e){
  return match?match[0]:'READ_FAILED';
 }
 function segmentError(cause,index,offset,method){
- const e=recoveryError('SEGMENT_READ_FAILED');e.segment={index,offset,method,reason:floodSeconds(cause)!==null?floodKind(cause):errorCode(cause),seconds:floodSeconds(cause)};return e;
+ const e=recoveryError('SEGMENT_READ_FAILED');e.segment={index,offset,method,reason:floodSeconds(cause)!==null?floodKind(cause):errorCode(cause),seconds:floodSeconds(cause)};if(cause?.cooldownGate)e.cooldownGate=cause.cooldownGate;if(cause?.localCooldown)e.localCooldown=true;return e;
 }
 // Bounded streaming alternative to raw GetFile. GramJS manages its sender,
 // DC and request iterator. No temporary media file or whole-file buffer.
@@ -57,7 +57,7 @@ async function verifyMultipart(entry,{primary,alternate,signal,onProgress=()=>{}
     if(offset!==part.size)throw recoveryError('REMOTE_SIZE_MISMATCH');
    }catch(e){
     signal?.throwIfAborted();
-    if(errorCode(e)==='FLOOD_WAIT'){const seconds=floodSeconds(e);if(!cooldown||seconds===null)throw segmentError(e,index,offset,method);if(e.cooldownGate!==cooldown)cooldown.observe(e);await cooldown.wait(signal,until=>onWait(until,totalBytes));onResume();if(++floods>=3)throw segmentError(e,index,offset,method);continue;}
+    if(errorCode(e)==='FLOOD_WAIT'){const seconds=floodSeconds(e);if(!cooldown||seconds===null)throw segmentError(e,index,offset,method);cooldown.observe(e,'verificación');await cooldown.wait(signal,until=>onWait(until,totalBytes));onResume();if(!e.localCooldown&&++floods>=12)throw segmentError(e,index,offset,method);continue;}
     if(alternate&&method==='MTProto'&&offset<part.size){method='GramJS';failures=0;continue;}
     if(offset>=part.size||++failures>=3)throw segmentError(e,index,offset,method);
     await backoff(1000*failures);
