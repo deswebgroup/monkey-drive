@@ -38,6 +38,6 @@ async function sendParts({size,read,send,signal,workers,onProgress=()=>{},onWait
  return count;
 }
 // Same native MTProto sender used by GramJS uploads. The caller owns the full FLOOD_WAIT policy.
-async function nativeUploadPart(client,request,{signal,beforeSend=async()=>{}}={}){signal?.throwIfAborted();const sender=await client.getSender(client.session.dcId);await beforeSend();signal?.throwIfAborted();return sender.send(request);}
+async function nativeUploadPart(client,request,{signal,beforeSend=async()=>{}}={}){signal?.throwIfAborted();const sender=await client.getSender(client.session.dcId);const ready=beforeSend();if(ready)await ready;signal?.throwIfAborted();return sender.send(request);}
 async function readAt(handle,offset,size){const b=Buffer.alloc(size);let done=0;while(done<size){const r=await handle.read(b,done,size-done,offset+done);if(!r.bytesRead)throw Error('Archivo incompleto');done+=r.bytesRead;}return b;}
 module.exports={sendParts,nativeUploadPart,readAt,concurrency,BLOCK,MAX_WORKERS};
