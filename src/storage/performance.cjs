@@ -12,10 +12,12 @@ function cacheGiB(value,free=0){return value==='auto'?Math.max(20,Math.min(200,M
 function priority(activity,now=Date.now()){return (activity.playbacks||0)>0||now-(activity.lastRead||0)<15000;}
 function verificationWidth(profile,activity,cooldown,now=Date.now()){return Math.max(1,Math.min(priority(activity,now)?profile.verifyPlayback:profile.verifyWidth,cooldown.concurrency(12)));}
 class AdaptiveUpload{
- constructor(profile){this.profile=profile;this.window=Math.min(profile.id==='auto'?8:12,profile.uploadWorkers);this.samples=0;this.mean=0;this.baseline=Infinity;this.lastFailure=-Infinity;}
+ constructor(profile){this.profile=profile;this.window=Math.min(profile.id==='auto'?8:12,profile.uploadWorkers);this.samples=0;this.mean=0;this.baseline=Infinity;this.lastFailure=-Infinity;this.sequentialWindow=2;this.sequentialSamples=0;this.sequentialGrowth=0;}
  limit(activity,cooldown,now=Date.now()){return cooldown.concurrency(Math.min(this.window,priority(activity,now)?this.profile.playbackUpload:this.profile.uploadWorkers));}
- success(ms){if(!Number.isFinite(ms)||ms<0)return;this.mean=this.samples?this.mean*.9+ms*.1:ms;if(++this.samples%(this.profile.id==='auto'?64:32))return;this.baseline=Math.min(this.baseline,Math.max(1,this.mean));if(this.mean>this.baseline*2.5){this.window=Math.max(1,Math.floor(this.window*.75));this.baseline=this.mean;}else this.window=Math.min(this.profile.uploadWorkers,this.window+2);}
- failure(now=Date.now()){if(now-this.lastFailure<1000)return;this.lastFailure=now;this.window=Math.max(1,Math.floor(this.window/2));this.samples=0;this.mean=0;this.baseline=Infinity;}
+ sequentialLimit(cooldown,now=Date.now()){return Math.min(this.sequentialWindow,cooldown.until>0&&now-cooldown.until<30000?1:8);}
+ sequentialSuccess(now=Date.now()){if(++this.sequentialSamples>=128&&now-this.sequentialGrowth>=30000&&now-this.lastFailure>=60000){this.sequentialWindow=Math.min(8,this.sequentialWindow+1);this.sequentialSamples=0;this.sequentialGrowth=now;}}
+ success(ms){this.sequentialSuccess();if(!Number.isFinite(ms)||ms<0)return;this.mean=this.samples?this.mean*.9+ms*.1:ms;if(++this.samples%(this.profile.id==='auto'?64:32))return;this.baseline=Math.min(this.baseline,Math.max(1,this.mean));if(this.mean>this.baseline*2.5){this.window=Math.max(1,Math.floor(this.window*.75));this.baseline=this.mean;}else this.window=Math.min(this.profile.uploadWorkers,this.window+2);}
+ failure(now=Date.now()){this.sequentialWindow=1;this.sequentialSamples=0;this.sequentialGrowth=now;if(now-this.lastFailure<1000)return;this.lastFailure=now;this.window=Math.max(1,Math.floor(this.window/2));this.samples=0;this.mean=0;this.baseline=Infinity;}
 }
 function speedTarget(n){return Number.isInteger(n)&&n>=10&&n<=1000?n:1000;}
 class UploadPacer{
