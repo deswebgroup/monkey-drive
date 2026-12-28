@@ -32,8 +32,8 @@ async function stageMedia(storage,items,{space=diskSpace,onProgress=()=>{}}={}){
  let staged=0;
  for(const item of items){
   try{
-   if(!canStage((await space(storage.spool)).free,item.size))throw Error('STAGING_SPACE');
-   const before=await fs.lstat(item.file);
+   if(!canStage((await space(storage.spool)).free-(storage.writeBudget?.reserved||0),item.size))throw Error('STAGING_SPACE');
+   validateTargets(storage,[item]);const before=await fs.lstat(item.file);
    if(!before.isFile()||before.isSymbolicLink()||before.size!==item.size||before.mtimeMs!==item.mtimeMs)throw Error('LOCAL_CHANGED');
    const id=randomUUID(),temp=path.join(storage.spool,id+'.pending');
    let owned=false;

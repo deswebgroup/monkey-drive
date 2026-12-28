@@ -127,3 +127,5 @@ body:has(#summary:not([hidden])) .topbar{border:0;margin:0;padding:0}body:has(#s
 #storage .unit-root-overview>.control-empty strong,#storage .unit-root-overview>.control-empty small{display:block}
 
 #summary .auto-mount-info{margin:8px 0 0;padding:8px 11px;border-radius:8px;background:#429bdd12;border:1px solid #429bdd44;color:#a4d5ff;font-size:12px}#summary .auto-mount-info.mount-warning{background:#ff9b3112;border-color:#ff9b3155;color:#ffc18b}#summary .auto-mount-info[hidden]{display:none}
+
+#summary .transfer-global-actions{gap:5px;flex-wrap:wrap;justify-content:flex-end}#summary .transfer-buttons,.transfer-buttons{display:flex;flex-wrap:wrap;gap:5px;align-items:center}#summary .transfer-buttons button,.transfer-buttons button{font-size:11px;padding:5px 8px}#summary .transfer-chip.waiting{color:#ffce83;background:#ffb45b17;border-color:#ffb45b55}#summary .pipeline-panel .transfer-buttons{grid-column:1/-1}#uploadTarget{width:100px}#summary .history-line .transfer-buttons{flex-basis:100%}
