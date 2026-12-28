@@ -9,7 +9,8 @@ const PROFILES=Object.freeze({
 const CACHE_CHOICES=['20','50','100','200','auto'];
 function profileFor(id){return Object.hasOwn(PROFILES,id)?PROFILES[id]:PROFILES.balanced;}
 function cacheGiB(value,free=0){return value==='auto'?Math.max(20,Math.min(200,Math.floor(Math.max(0,free/1024**3-10)/2))):Number(CACHE_CHOICES.includes(value)?value:'20');}
-function priority(activity,now=Date.now()){return (activity.playbacks||0)>0||now-(activity.lastRead||0)<15000;}
+function priorityActivity(activity,plexPriority){return plexPriority?activity:{...activity,playbacks:0,lastRead:0};}
+function priority(activity,now=Date.now()){return (activity.playbacks||0)>0||((activity.lastRead||0)>0&&now-activity.lastRead<15000);}
 function verificationWidth(profile,activity,cooldown,now=Date.now()){return Math.max(1,Math.min(priority(activity,now)?profile.verifyPlayback:profile.verifyWidth,cooldown.concurrency(12)));}
 class AdaptiveUpload{
  constructor(profile){this.profile=profile;this.window=Math.min(profile.id==='auto'?8:12,profile.uploadWorkers);this.samples=0;this.mean=0;this.baseline=Infinity;this.lastFailure=-Infinity;this.sequentialWindow=2;this.sequentialSamples=0;this.sequentialGrowth=0;}
@@ -25,4 +26,4 @@ class UploadPacer{
  configure(n){this.mbps=speedTarget(n);this.next=0;}
  async wait(bytes,signal){signal?.throwIfAborted();const now=Date.now(),at=Math.max(now-16,this.next);this.next=at+bytes*8/(this.mbps*1000);const delay=Math.max(0,at-now);if(delay>0)await sleep(Math.ceil(delay),undefined,{signal});signal?.throwIfAborted();}
 }
-module.exports={PROFILES,CACHE_CHOICES,profileFor,cacheGiB,priority,verificationWidth,AdaptiveUpload,UploadPacer,speedTarget};
+module.exports={PROFILES,CACHE_CHOICES,profileFor,cacheGiB,priority,priorityActivity,verificationWidth,AdaptiveUpload,UploadPacer,speedTarget};
