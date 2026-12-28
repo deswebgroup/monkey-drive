@@ -2,7 +2,7 @@ name: Compilar Monkey Drive Windows
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'develop/1.1.1', 'develop/1.1.3', 'develop/1.1.17', 'develop/1.1.18', 'develop/1.1.19']
+    branches: [main, 'develop/1.1.1', 'develop/1.1.3', 'develop/1.1.17', 'develop/1.1.18', 'develop/1.1.19', 'develop/1.1.20']
     paths:
       - 'src/**'
       - 'test/**'
@@ -39,6 +39,8 @@ jobs:
         run: node --test --test-timeout=45000 test/multi-ingress-1118.test.cjs
       - name: Regresión de transporte nativo y esperas Telegram
         run: node --test --test-timeout=30000 test/native-transfer-1119.test.cjs
+      - name: Regresión de concurrencia 3 por 3 y presupuesto compartido
+        run: node --test --test-timeout=45000 test/parallel-1120.test.cjs
       - name: Pruebas
         run: npm test
       - name: Compilar instalador x64
