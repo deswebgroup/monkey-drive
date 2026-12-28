@@ -135,3 +135,16 @@ Referencia técnica: Xerife TeleDisco 0.10 commit 5d97a342b9ca3a53d279598e8ca21e
 
 ## Windows 1.1.20 — Parallel Transfer Engine
 Referencia histórica: Alpha 17 d5d0f1651516d57d9e5b19a070fa929d83d18077, cola de un archivo y hasta 12 bloques concurrentes de 512 KiB, lectura hasta 12, sin descarga SHA-256 completa posterior. No es una reversión de esa versión. A solicitud del propietario se recupera presupuesto inicial/global de 12 bloques de subida (adaptativo, reduce ante rechazos y respeta cooldown), hasta 3 envíos + 3 verificaciones globales entre todas las unidades; máximo 6 trabajos admitidos remotamente, con reparto de bloques según ocupación. Conservador sigue 1+1; prioridad Plex independiente, limita bloques si hay reproducción. Mantiene sender.send de 1.1.19, temporales y referencias persistentes, SHA-256 remoto, índices serializados por árbol, restricciones Telegram, recepción automática, controles multiunidad y Android intacto. Sin promesa de velocidad real ni de eliminar FLOOD_WAIT. Prueba de barreras 3+3 y cuatro unidades, reducción de concurrencia, y suite completa en rama develop/1.1.20 antes de publicación. Validación real pendiente.
+
+## Windows 1.1.22 — lectura directa y recuperación de bloques
+
+- Se conserva la copia durable de la cola y su comprobación SHA-256 previa. El envío lee directamente los rangos de esa copia, sin preparar archivos por segmento en la carpeta temporal de Windows. El cálculo de SHA-256 y del MD5 para documentos pequeños sigue el orden de lectura, aunque Telegram acepte los bloques en otro orden. La verificación remota sigue siendo obligatoria antes de publicar.
+- Cada archivo usa bloques de 512 KiB y un último bloque de longitud variable. Si Telegram devuelve el error 400 FILE_PART_X_MISSING, se intenta reparar el bloque indicado con el mismo identificador y número de partes. El límite es una reparación por índice y ocho por documento. Una desconexión al confirmar requiere consultar el canal para evitar duplicados.
+- Se mantiene la recuperación gradual de 1.1.21. Ante un FLOOD_WAIT explícito al confirmar, se conserva el documento en memoria durante la espera. Tras cinco rechazos la cola toma el control. Al reiniciar se conservan los documentos confirmados, pero un segmento sin confirmar puede requerir un nuevo envío.
+- Para actualizar, pausa las transferencias, cierra archivos abiertos y usa Actualizaciones. Conserva los originales hasta que se complete la verificación. Si la espera persiste, revisa en Diagnóstico el método, el bloque, la duración solicitada y el progreso confirmado.
+
+### Validación de rendimiento
+
+Ejecuta `npm test` y `node test/bench-upload.cjs` con Node 22 o posterior y las dependencias instaladas. Se requiere espacio local para el archivo de prueba y las pruebas de WebDAV requieren más de 10 GiB libres en el volumen temporal. El ensayo usa datos sintéticos y un transporte simulado. Mide las lecturas y escrituras del envío desde la cola, sin incluir la recepción WebDAV, la huella previa, la verificación remota ni la latencia de Internet.
+
+Referencias de Telegram en [transferencia de archivos](https://core.telegram.org/api/files) y [gestión de errores](https://core.telegram.org/api/errors).

@@ -6,7 +6,7 @@ const {StagePool,UPLOADS,VERIFICATIONS,MAX_JOBS,retryDelay,transientCode}=requir
 const {capture,annotate}=require('./diagnostic-log.cjs');
 const {receipt,matches,sameIds}=require('./verified-receipt.cjs');
 async function atomic(file,data){const tmp=file+'.'+randomUUID()+'.tmp';try{const h=await fs.open(tmp,'wx');try{await h.writeFile(JSON.stringify(data));await h.sync();}finally{await h.close();}await fs.rename(tmp,file);}finally{await fs.rm(tmp,{force:true});}}
-async function fingerprint(file,signal){const h=createHash('sha256');for await(const b of createReadStream(file,{signal}))h.update(b);return h.digest('hex');}
+async function fingerprint(file,signal){const h=createHash('sha256');for await(const b of createReadStream(file,{signal,highWaterMark:1024*1024}))h.update(b);return h.digest('hex');}
 function telegramWait(j){return ['FLOOD_WAIT','FLOOD_PREMIUM_WAIT'].includes(j.diagnostic?.code)&&j.diagnostic.waitSeconds>0;}
 class Queue{
  constructor(storage){this.storage=storage;this.jobs=[];this.active=new Map();this.runningPromises=new Map();this.paused=false;this.history=[];this.historyTail=Promise.resolve();this.uploadStage=new StagePool(UPLOADS);this.verifyStage=new StagePool(VERIFICATIONS);this.remoteStage=new StagePool(MAX_JOBS);this.resuming=false;this.manualHold=false;this.heldPaths=new Set();this.controlTail=Promise.resolve();this.saveTails=new Map();}
@@ -51,7 +51,7 @@ class Queue{
   if(j.parts.length&&total(j.parts)===j.size)recovered=j.parts.slice();
   else if(retry&&t.recoverParts){j.state='recuperando';a.transfer.state=j.state;await this.save(j);recovered=await t.recoverParts(j,signal);}
   if(recovered){if(!t.verifyFile||!validParts(recovered,j.size)||total(recovered)!==j.size)throw recoveryError('RECOVERY_CHECKPOINT');result={size:j.size,sha256:sha,parts:recovered};}
-  else{if(j.uncertain)throw recoveryError('UPLOAD_UNCERTAIN');j.state='esperando envío';a.transfer.state=j.state;await this.save(j);signal.throwIfAborted();const pieces=j.path.split('/');j.state='subiendo';a.transfer.state=j.state;await this.save(j);result=await t.uploadFile(this.file(j),pieces.slice(0,-1).join('/'),pieces.at(-1),{id:j.id,transfer:a.transfer,signal,parts:j.parts,beforeCommit:async()=>{j.uncertain=true;await this.save(j);},save:async parts=>{j.parts=parts.slice();delete j.uncertain;await this.save(j);}});if(result.sha256!==sha)throw recoveryError('LOCAL_CHANGED');}
+  else{if(j.uncertain)throw recoveryError('UPLOAD_UNCERTAIN');j.state='esperando envío';a.transfer.state=j.state;await this.save(j);signal.throwIfAborted();const pieces=j.path.split('/');j.state='subiendo';a.transfer.state=j.state;await this.save(j);result=await t.uploadFile(this.file(j),pieces.slice(0,-1).join('/'),pieces.at(-1),{id:j.id,transfer:a.transfer,signal,parts:j.parts,beforeCommit:async()=>{j.uncertain=true;await this.save(j);},rejected:async()=>{delete j.uncertain;await this.save(j);},save:async parts=>{j.parts=parts.slice();delete j.uncertain;await this.save(j);}});if(result.sha256!==sha)throw recoveryError('LOCAL_CHANGED');}
  }
  return result;},signal);
  signal.throwIfAborted();j.state='en cola de verificación';a.transfer.state=j.state;a.transfer.bytes=j.size;await this.save(j);

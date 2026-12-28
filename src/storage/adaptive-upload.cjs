@@ -5,9 +5,12 @@ const {annotate}=require('./diagnostic-log.cjs');
 const BLOCK=512*1024,MAX_WORKERS=24;
 function concurrency(readers,recent){return readers>0||recent?1:12;}
 function abort(signal){signal?.throwIfAborted();}
-async function sendParts({size,read,send,signal,workers,onProgress=()=>{},onWait=()=>{},onFlood=()=>{},cooldown=new ReadCooldown(),sleep,now=Date.now}){
+async function sendParts({size,onlyPart,read,send,signal,workers,onProgress=()=>{},onWait=()=>{},onFlood=()=>{},cooldown=new ReadCooldown(),sleep,now=Date.now}){
  if(!Number.isSafeInteger(size)||size<=0)throw Error('Tamaño inválido');
- const count=Math.ceil(size/BLOCK);let next=0,bytes=0,failed=null,lastProgress=now();const method=size>10*1024*1024?'upload.saveBigFilePart':'upload.saveFilePart';
+ const count=Math.ceil(size/BLOCK);
+ if(onlyPart!==undefined&&(!Number.isSafeInteger(onlyPart)||onlyPart<0||onlyPart>=count))throw Error('Índice de bloque inválido');
+ const end=onlyPart===undefined?count:onlyPart+1;
+ let next=onlyPart??0,bytes=0,failed=null,lastProgress=now();const method=size>10*1024*1024?'upload.saveBigFilePart':'upload.saveFilePart';
  const active=new Set();
  async function sendOne(index){
   abort(signal);const expected=Math.min(BLOCK,size-index*BLOCK);let data;try{data=await read(index*BLOCK,expected);if(data.length!==expected)throw Error('Bloque incompleto');}catch(e){throw annotate(e,{stage:'preparación local',block:index+1,blocks:count,offset:index*BLOCK});}
@@ -28,10 +31,10 @@ async function sendParts({size,read,send,signal,workers,onProgress=()=>{},onWait
  function launch(index){let task;task=sendOne(index).catch(e=>{failed??=e;}).then(()=>active.delete(task));active.add(task);}
  // Sliding window: refill each available slot; never close the input handle
  // until all in-flight reads and RPCs have settled, including on cancellation.
- try{while(next<count||active.size){
+ try{while(next<end||active.size){
   abort(signal);if(failed)throw failed;
   const width=Math.max(1,Math.min(MAX_WORKERS,workers()||1));
-  while(next<count&&active.size<width&&!failed&&!signal?.aborted)launch(next++);
+  while(next<end&&active.size<width&&!failed&&!signal?.aborted)launch(next++);
   if(active.size)await Promise.race(active);
  }}finally{await Promise.allSettled([...active]);}
  abort(signal);if(failed)throw failed;
