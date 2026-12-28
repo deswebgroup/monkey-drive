@@ -98,5 +98,5 @@ final class LibraryIndex {
         }
         return new LibraryIndex(map);
     }
-    List<Node> children(String path){List<Node> out=new ArrayList<>();for(Node n:nodes.values())if(key(parent(n.path())).equals(key(path)))out.add(n);out.sort(Comparator.comparing(Node::dir).reversed().thenComparing(n->key(n.path())));return out;}
+    List<Node> children(String path){List<Node> out=new ArrayList<>();for(Node n:nodes.values())if(key(parent(n.path())).equals(key(path)))out.add(n);java.text.Collator alphabet=java.text.Collator.getInstance(Locale.forLanguageTag("es"));alphabet.setStrength(java.text.Collator.PRIMARY);out.sort(Comparator.comparing(Node::dir).reversed().thenComparing(n->name(n.path()),alphabet).thenComparing(n->key(n.path())));return out;}
 }

@@ -89,7 +89,7 @@ final class TelegramEngine {
   if(System.currentTimeMillis()<waitUntil)throw new IOException("Telegram solicita esperar antes de reintentar");
   CompletableFuture<TdApi.Object> future=new CompletableFuture<>();c.send(function,future::complete);TdApi.Object r;
   try{r=future.get(timeout,TimeUnit.SECONDS);}catch(TimeoutException e){throw new IOException("Tiempo de espera de Telegram agotado");}
-  if(r instanceof TdApi.Error e){if(e.code==429||e.code==420){java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:FLOOD_(?:PREMIUM_)?WAIT_|retry after |wait of )(\\d+)",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(e.message==null?"":e.message);long s=m.find()?Long.parseLong(m.group(1)):30;s=Math.min(s,86400L*365);synchronized(sessionLock){waitUntil=Math.max(waitUntil,System.currentTimeMillis()+Math.max(1,s)*1000);}throw new IOException("Telegram solicita esperar "+s+" s");}throw new IOException("Telegram RPC "+e.code);}
+  if(r instanceof TdApi.Error e){if(e.code==429||e.code==420){java.util.regex.Matcher m=java.util.regex.Pattern.compile("(?:FLOOD_(?:PREMIUM_)?WAIT_|retry after |wait of )(\\d+)",java.util.regex.Pattern.CASE_INSENSITIVE).matcher(e.message==null?"":e.message);long s=m.find()?Long.parseLong(m.group(1)):30;synchronized(sessionLock){long now=System.currentTimeMillis();long ms=s>Long.MAX_VALUE/1000?Long.MAX_VALUE:Math.max(1,s)*1000;long until=ms>Long.MAX_VALUE-now?Long.MAX_VALUE:now+ms;waitUntil=Math.max(waitUntil,until);}throw new IOException("Telegram solicita esperar "+s+" s");}throw new IOException("Telegram RPC "+e.code);}
   return r;
  }
  List<Channel> channels()throws Exception{

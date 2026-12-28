@@ -93,5 +93,5 @@ public final class MainActivity extends Activity {
   else add(c,text("Esperando autorización de Telegram.",14,MUTED,false));
  }
  private void open(TelegramEngine.Unit u,LibraryIndex.Node n){android.net.Uri uri=DocumentsContract.buildDocumentUri(TelegramEngine.AUTHORITY,MonkeyProvider.id(u.id(),n.path()));Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,n.mime());i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);try{startActivity(Intent.createChooser(i,"Abrir contenido"));}catch(ActivityNotFoundException e){notice="No hay aplicación compatible con este archivo.";render();}}
- @Override public void onBackPressed(){if(busy)return;if(tab.equals("Archivos")&&!path.isEmpty()){path=LibraryIndex.parent(path);render();}else if(tab.equals("Archivos")&&selected!=0){selected=0;render();}else if(!tab.equals("Inicio")){tab="Inicio";render();}else super.onBackPressed();}
+ @Override public void onBackPressed(){if(tab.equals("Archivos")&&!path.isEmpty()){path=LibraryIndex.parent(path);render();}else if(tab.equals("Archivos")&&selected!=0){selected=0;render();}else if(!tab.equals("Inicio")){tab="Inicio";render();}else super.onBackPressed();}
 }
