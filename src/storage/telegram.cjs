@@ -27,20 +27,32 @@ class TelegramStorage{
  get busy(){return this.activeUploads>0;}
  activity(){return this.sharedActivity?this.sharedActivity():{playbacks:this.playbacks,lastRead:this.lastRead,downloads:this.downloads};}
  qosActivity(){return priorityActivity(this.activity(),this.plexPriority);}
- configurePerformance(id,cacheSize,mbps=1000,plexPriority=this.plexPriority){this.plexPriority=plexPriority===true;this.performance=profileFor(id);this.cacheSize=cacheSize;this.uploadControl.profile=this.performance;this.uploadControl.window=Math.min(this.performance.uploadWorkers,Math.max(1,this.uploadControl.window));this.uploadPacer.configure(mbps);if(this.queue)this.queue.configureStages(this.performance);this.uploadPool.max=this.uploadConcurrency();this.uploadPool.pump();}
+ configurePerformance(id,cacheSize,mbps=1000,plexPriority=this.plexPriority){this.plexPriority=plexPriority===true;this.performance=profileFor(id);this.cacheSize=cacheSize;this.uploadControl.profile=this.performance;this.uploadControl.window=Math.min(this.performance.uploadWorkers,Math.max(1,this.uploadControl.window));this.uploadPacer.configure(mbps);if(this.queue)this.queue.configureStages(this.performance);this.applyUploadLimit();this.uploadPool.pump();}
  uploadBudget(){
   const gate=this.uploadCooldown,control=this.uploadControl,activity=this.qosActivity();
   const turbo=this.performance.id==='turbo';
   const start=gate.accepted<8?1:gate.accepted<32?2:gate.accepted<96?4:12;
   const base=Math.min(start,control.limit(activity,gate),turbo?12:control.sequentialLimit(gate));
   const canProbe=turbo&&base===12&&gate.accepted>=192&&!priority(activity)
-   &&gate.uploadLimit(18)===18&&!Number.isFinite(gate.rateLimit())&&gate.until<=Date.now();
+   &&gate.uploadLimit(24)===24&&!Number.isFinite(gate.rateLimit())&&gate.until<=Date.now();
   const limit=gate.uploadLimit(canProbe?control.turbo.width:base);
-  const reason=gate.until>Date.now()?'telegram':gate.uploadLimit(18)<18||Number.isFinite(gate.rateLimit())&&gate.uploadUntil?'recovery':
+  const reason=gate.until>Date.now()?'telegram':gate.uploadLimit(24)<24||Number.isFinite(gate.rateLimit())&&gate.uploadUntil?'recovery':
    priority(activity)?'plex':start<12?'startup':!turbo?'profile':base<12?'adaptive':canProbe?'turbo':'baseline';
   return {limit,reason,canProbe};
  }
  uploadConcurrency(){return this.uploadBudget().limit;}
+ applyUploadLimit(readGate){
+  const budget=this.uploadBudget(),pool=this.uploadPool;
+  const next=readGate?readGate.concurrency(budget.limit):budget.limit;
+  if(pool.lastApplied>next){
+   const reason=next<budget.limit?'read_wait':budget.reason==='turbo'?
+    this.uploadControl.turbo.reductions.at(-1)?.reason||'turbo':budget.reason;
+   const history=pool.limitHistory??=[];
+   history.push({at:Date.now(),from:pool.lastApplied,to:next,reason});
+   if(history.length>16)history.shift();
+  }
+  pool.lastApplied=pool.max=next;
+ }
  uploadWorkers(){
   // Round up locally. The shared FIFO pool enforces the exact global cap.
   const files=Math.max(1,this.queue?.uploadStage?.active||this.activeUploads);
@@ -52,7 +64,7 @@ class TelegramStorage{
    queuedBlocks:this.uploadPool.waiting.length,activeFiles:this.queue?.uploadStage?.active||this.activeUploads,
    latencyMs:control.samples?Math.round(control.mean):null,targetMbps:this.uploadPacer.mbps,
    recoveryMbps:Number.isFinite(this.uploadCooldown.rateLimit())?this.uploadCooldown.rateLimit():null,
-   lastSampleMbps:control.turbo.mbps,probing:!!control.turbo.previous};
+   limitHistory:this.uploadPool.limitHistory?.slice()||[],...control.turbo.diagnostics()};
  }
  verificationConcurrency(){return Math.max(1,Math.min(verificationWidth(this.performance,this.qosActivity(),this.readCooldown),Math.floor(this.readCooldown.concurrency(12)/Math.max(1,this.queue?.verifyStage?.active||1))));}
  async sendJournal(messages){return publishOrdered(this.client,messages,message=>this.readCooldown.interactive(()=>this.guardedRead(()=>this.client.sendMessage(this.peer,{message,parseMode:undefined,silent:true}),{stage:'publicar índice',method:'messages.sendMessage'})));}
@@ -74,7 +86,7 @@ class TelegramStorage{
     if(this.readCooldown.until>this.readCooldown.now())await waitForPage();
    }
   }catch(e){if(e.cooldownGate!==this.readCooldown&&this.readCooldown.observe(e,'recuperación')!==null)this.diagnostics?.record(e,{stage:'recuperación',id:job.id,path:job.path});throw e;}return findRecovery(job,messages);}
- async guardedRead(fn,context={stage:'lectura remota'}){this.readCooldown.check();try{return await fn();}catch(e){if(e.cooldownGate!==this.readCooldown&&this.readCooldown.observe(e,context.method||context.stage)!==null){this.diagnostics?.record(e,context);this.readPool.max=this.readCooldown.concurrency(12);this.uploadPool.max=this.readCooldown.concurrency(this.uploadConcurrency());}throw e;}}
+ async guardedRead(fn,context={stage:'lectura remota'}){this.readCooldown.check();try{return await fn();}catch(e){if(e.cooldownGate!==this.readCooldown&&this.readCooldown.observe(e,context.method||context.stage)!==null){this.diagnostics?.record(e,context);this.readPool.max=this.readCooldown.concurrency(12);this.applyUploadLimit(this.readCooldown);}throw e;}}
  async *libraryRead(part,start,end,signal){this.readCooldown.check();try{yield* libraryRange({client:this.client,Api,bigInt,document:(p,fresh)=>this.document(p,fresh),part,start,end,signal});}catch(e){if(e.cooldownGate!==this.readCooldown&&this.readCooldown.observe(e)!==null)e.cooldownGate=this.readCooldown;throw e;}}
  async checkVerifiedParts(entry,signal){const ids=[];for(const part of entry.parts){signal?.throwIfAborted();await this.readCooldown.wait(signal);const doc=await this.guardedRead(()=>this.document(part,true));ids.push(doc.id.toString());}signal?.throwIfAborted();return ids;}
  async verifyFile(entry,signal,onProgress=()=>{},events={}){await verifyMultipart(entry,{primary:(part,start,end,s)=>this.read({size:part.size,parts:[part]},start,end,s,{verification:true}),alternate:entry.parts?.length>1?(part,start,end,s)=>this.libraryRead(part,start,end,s):undefined,signal,onProgress,cooldown:this.readCooldown,onWait:events.onWait,onResume:events.onResume});}
@@ -140,12 +152,14 @@ class TelegramStorage{
  const method=large?'upload.saveBigFilePart':'upload.saveFilePart';
  const waiting=until=>{transfer.waitUntil=until;transfer.waitSource=this.uploadCooldown.source;transfer.state='esperando Telegram';transfer.mbps=0;transfer.instantMbps=0;transfer.etaSeconds=null;};
  let measured=0;
- const options={size,signal,cooldown:this.uploadCooldown,read,workers:()=>{const n=this.uploadWorkers();transfer.workers=n;return n;},send:(index,total,bytes)=>{this.uploadPool.max=this.uploadConcurrency();return this.uploadPool.run(async()=>{this.uploadCooldown.check();await this.uploadPacer.wait(bytes.length,signal,this.uploadCooldown.rateLimit());this.uploadCooldown.check();const request=large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes});let started;
+ const options={size,signal,cooldown:this.uploadCooldown,read,workers:()=>{const n=this.uploadWorkers();transfer.workers=n;return n;},send:(index,total,bytes)=>{this.applyUploadLimit();return this.uploadPool.run(async()=>{this.uploadCooldown.check();await this.uploadPacer.wait(bytes.length,signal,this.uploadCooldown.rateLimit());this.uploadCooldown.check();const request=large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes});let started;
  try{const ok=await nativeUploadPart(this.client,request,{signal,beforeSend:()=>{this.uploadCooldown.check();transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;started=Date.now();}});if(ok===true){this.uploadCooldown.uploadAccepted();const ms=Date.now()-started;
  this.uploadControl.success(ms);
  const probe=this.uploadControl.turbo;
- if(this.uploadBudget().canProbe)probe.observe(bytes.length,ms);
- else if(probe.width>12||probe.sample)probe.reset();}return ok;}catch(e){if(transientCode(e)&&!e.localCooldown)this.uploadControl.failure();if(floodSeconds(e)!==null&&e.cooldownGate!==this.uploadCooldown){this.uploadControl.turbo.reset();this.uploadCooldown.observeUpload(e,method);}throw e;}finally{this.uploadPool.max=this.uploadConcurrency();}},signal);},onProgress:bytes=>{this.sessionMeter?.acknowledge(bytes-measured);measured=bytes;if(!signal?.aborted){update(confirmed+bytes);if(this.uploadCooldown.until>Date.now())waiting(this.uploadCooldown.until);else{transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;}}},onWait:waiting,onFlood:(e,context)=>this.diagnostics?.record(e,{...context,id:checkpoint.id,path:transfer.path,total:stat.size,bytes:transfer.bytes,confirmed})};
+ const budget=this.uploadBudget();
+ if(budget.canProbe)probe.observe(bytes.length,ms);
+ else if(budget.reason==='plex')probe.interrupt('plex');
+ else if(probe.width>12||probe.sample)probe.reset(probe.retryAt,budget.reason);}return ok;}catch(e){if(transientCode(e)&&!e.localCooldown)this.uploadControl.failure();if(floodSeconds(e)!==null&&e.cooldownGate!==this.uploadCooldown){this.uploadControl.turbo.reset(0,'telegram');this.uploadCooldown.observeUpload(e,method);}throw e;}finally{this.applyUploadLimit();}},signal);},onProgress:bytes=>{this.sessionMeter?.acknowledge(bytes-measured);measured=bytes;if(!signal?.aborted){update(confirmed+bytes);if(this.uploadCooldown.until>Date.now())waiting(this.uploadCooldown.until);else{transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;}}},onWait:waiting,onFlood:(e,context)=>this.diagnostics?.record(e,{...context,id:checkpoint.id,path:transfer.path,total:stat.size,bytes:transfer.bytes,confirmed})};
 
  const count=await sendParts(options);
  const uploaded=large?new Api.InputFileBig({id:fileId,parts:count,name:remoteName}):new Api.InputFile({id:fileId,parts:count,name:remoteName,md5Checksum:md5.digest('hex')});

@@ -20,11 +20,15 @@ test('Turbo mide caudal conjunto y solo mantiene mejoras sostenidas',()=>{
  interval(w,12100,75);
  assert.equal(w.width,18);
  interval(w,24200,90);
- assert.equal(w.width,18);
- assert.equal(w.previous,null);
+ assert.equal(w.width,21);
  assert.equal(w.mbps,31.46);
- interval(w,97000,60);
- assert.equal(w.width,15);
+ interval(w,36300,105);
+ assert.equal(w.width,24);
+ interval(w,48400,120);
+ assert.equal(w.previous,null);
+ for(let i=5;i<13;i++)interval(w,i*12100,120);
+ assert.equal(w.width,24);
+ assert.equal(w.diagnostics().bestSample.blocks,24);
 });
 test('Turbo descarta ganancia insuficiente, latencia excesiva y muestras interrumpidas',()=>{
  for(const [count,ms] of [[64,500],[80,900]]){
@@ -70,15 +74,19 @@ test('Turbo vuelve a 15 si el último aumento no ayuda y no crece en perfil cons
  assert.ok(s.uploadConcurrency()<=6);
  assert.equal(s.uploadDiagnostics().targetMbps,20);
 });
-test('tres archivos alcanzan 18 bloques globales con transporte simulado y conservan SHA-256',async t=>{
+for(const target of [18,24])test('tres archivos alcanzan '+target+' bloques globales con transporte simulado y conservan SHA-256',async t=>{
  const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
  const {createHash}=require('node:crypto');
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'turbo-'));
  t.after(()=>fs.rm(dir,{recursive:true,force:true}));
  const s=ready();
- const start=Date.now()-24200;
+ const start=Date.now()-(target===24?48400:24200);
  interval(s.uploadControl.turbo,start,60);
  interval(s.uploadControl.turbo,start+12100,75);
+ if(target===24){
+  interval(s.uploadControl.turbo,start+24200,90);
+  interval(s.uploadControl.turbo,start+36300,105);
+ }
  const files=[1,2,3].map(i=>path.join(dir,i+'.mkv'));
  const data=Buffer.alloc(10*block,9);
  await Promise.all(files.map(f=>fs.writeFile(f,data)));
@@ -88,7 +96,7 @@ test('tres archivos alcanzan 18 bloques globales con transporte simulado y conse
  t.after(()=>clearTimeout(timer));
  s.client={session:{dcId:2},getSender:async()=>({send:async req=>{
   peak=Math.max(peak,++active);
-  if(active===18)release();
+  if(active===target)release();
   await barrier;
   active--;
   assert.ok(req.bytes.equals(data.subarray(0,block)));
@@ -97,7 +105,51 @@ test('tres archivos alcanzan 18 bloques globales con transporte simulado y conse
  s.detectLimit=async()=>s.limit;
  s.uploadPacer.wait=async()=>{};
  const docs=await Promise.all(files.map(f=>s.uploadFile(f,'Movies',path.basename(f))));
- assert.equal(peak,18);
+ assert.equal(peak,target);
  assert.equal(s.uploadPool.active,0);
  for(const doc of docs)assert.equal(doc.sha256,createHash('sha256').update(data).digest('hex'));
+});
+test('una prueba fallida vuelve a 18, espera y vuelve a probar 21 sin reiniciar a 12',()=>{
+ const w=new TurboWindow();
+ [60,75,90,92].forEach((n,i)=>interval(w,i*12100,n));
+ assert.equal(w.width,18);
+ assert.equal(w.diagnostics().reductions.at(-1).reason,'insufficient_gain');
+ for(let i=4;i<9;i++)interval(w,i*12100,90);
+ assert.equal(w.width,21);
+ w.interrupt('plex');
+ assert.equal(w.width,18);
+ assert.equal(w.diagnostics().reductions.at(-1).reason,'plex');
+});
+test('dos muestras débiles reducen un nivel y se conserva el mejor registro',()=>{
+ const w=new TurboWindow();
+ [60,75,90,105,120,65].forEach((n,i)=>interval(w,i*12100,n));
+ assert.equal(w.width,24);
+ interval(w,72600,60);
+ assert.equal(w.width,21);
+ assert.equal(w.diagnostics().bestSample.blocks,24);
+ assert.equal(w.diagnostics().reductions.at(-1).reason,'sustained_degradation');
+});
+test('registra límite aplicado a Plex y recupera los cupos al terminar',()=>{
+ const s=ready();
+ s.applyUploadLimit();
+ s.playbacks=1;s.applyUploadLimit();
+ assert.equal(s.uploadPool.max,3);
+ assert.equal(s.uploadDiagnostics().limitHistory.at(-1).reason,'plex');
+ s.playbacks=0;s.applyUploadLimit();
+ assert.equal(s.uploadPool.max,12);
+});
+test('velocidad sostenida compartida, sin doble conteo y con esperas',()=>{
+ const {TransferSession}=require('../src/storage/transfer-session.cjs');
+ let now=0;
+ const m=new TransferSession(()=>now);
+ m.start();m.start();
+ assert.equal(m.snapshot().avg30sMbps,null);
+ for(let i=1;i<=60;i++){now=i*1000;m.acknowledge(i<=30?12500000:2500000);}
+ assert.equal(m.snapshot().peak5sMbps,100);
+ assert.equal(m.snapshot().avg30sMbps,20);
+ assert.equal(m.snapshot().avg60sMbps,60);
+ m.stop();now+=30000;
+ assert.equal(m.snapshot().avg30sMbps,0);
+ m.stop();now+=60000;
+ assert.equal(m.snapshot().avg60sMbps,10);
 });

@@ -1,21 +1,46 @@
 'use strict';
-// One controller per shared upload pool. Compare sustained samples of
-// acknowledged traffic, including time spent waiting for the sender.
+const {MAX_WORKERS}=require('./adaptive-upload.cjs');
+const round=n=>Number(n.toFixed(2));
+// Shared by every drive using this sender. Keep measured state in memory only.
 class TurboWindow {
- constructor(){this.reset();}
- reset(retryAt=0){
+ constructor(){
+  this.best=null;
+  this.reductions=[];
+  this.mbps=null;
+  this.reset();
+ }
+ reduce(to,reason,at){
+  if(to<this.width){
+   this.reductions.push({at,from:this.width,to,reason,mbps:this.mbps});
+   if(this.reductions.length>16)this.reductions.shift();
+  }
+  this.width=to;
+ }
+ reset(retryAt=0,reason='transient',now=Date.now()){
+  this.reduce(12,reason,now);
   this.last=null;
-  this.width=12;
   this.retryAt=retryAt;
   this.previous=null;
+  this.stable=null;
   this.sample=null;
-  this.mbps=null;
+  this.slow=0;
+ }
+ interrupt(reason,now=Date.now()){
+  // Do not carry a partial measurement or an unproven increase across a pause.
+  if(this.previous)this.reduce(this.previous.width,reason,now);
+  this.previous=null;
+  this.sample=null;
+  this.slow=0;
+  this.last=null;
+ }
+ diagnostics(){
+  return {lastSampleMbps:this.mbps,probing:!!this.previous,
+   stableBlocks:this.stable?.width??this.width,bestSample:this.best,
+   reductions:this.reductions.slice(),retryAt:this.retryAt||null};
  }
  observe(bytes,latency,now=Date.now()){
-  if(this.last!==null&&(now-this.last>5000||now<this.last))this.reset(this.retryAt);
+  if(this.last!==null&&(now-this.last>5000||now<this.last))this.interrupt('gap',now);
   this.last=now;
-  if(now<this.retryAt)return;
-  if(this.retryAt)this.reset();
   const s=this.sample;
   if(!s){
    this.sample={start:now,bytes:0,count:0,latency:0};
@@ -26,23 +51,35 @@ class TurboWindow {
   s.count++;
   const elapsed=now-s.start;
   if(elapsed<12000||s.count<48)return;
-  const rate=s.bytes*8/elapsed/1000;
-  const mean=s.latency/s.count;
-  this.mbps=Number(rate.toFixed(2));
+  const rate=s.bytes*8/elapsed/1000,mean=s.latency/s.count;
+  this.mbps=round(rate);
   this.sample=null;
-  if(this.previous&&(rate<this.previous.rate*1.08||mean>this.previous.mean*1.6)){
-   this.width=this.previous.width;
+  const prior=this.previous;
+  if(prior&&(rate<prior.rate*1.08||mean>prior.mean*1.6)){
+   this.reduce(prior.width,mean>prior.mean*1.6?'latency':'insufficient_gain',now);
    this.previous=null;
    this.retryAt=now+60000;
    return;
   }
-  if(this.width<18){
-   this.previous={rate,mean,width:this.width};
+  // Require two weak intervals before stepping down a validated level.
+  const ref=this.stable;
+  if(!prior&&ref&&this.width>12&&(rate<ref.rate*.75||mean>ref.mean*1.6)){
+   if(++this.slow>=2){
+    this.reduce(this.width-3,'sustained_degradation',now);
+    this.stable=null;
+    this.slow=0;
+    this.retryAt=now+60000;
+   }
+   return;
+  }
+  this.slow=0;
+  this.previous=null;
+  this.stable={rate,mean,width:this.width};
+  if(!this.best||rate>this.best.mbps)this.best={mbps:this.mbps,blocks:this.width,latencyMs:Math.round(mean)};
+  if(this.width<MAX_WORKERS&&now>=this.retryAt){
+   this.retryAt=0;
+   this.previous=this.stable;
    this.width+=3;
-  }else{
-   // Revalidate the larger window periodically against a fresh baseline.
-   this.previous=null;
-   this.retryAt=now+60000;
   }
  }
 }
