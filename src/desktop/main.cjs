@@ -26,7 +26,7 @@ function sessionInfo(){
 function diagnosticReport(scope){
  const history=scope==='previous';
  return {version:app.getVersion(),...diagnosticLog.snapshot(history?'previous':'current'),
-  ...(!history?{session:sessionInfo()}:{})};
+  ...(!history?{session:sessionInfo(),uploadEngine:storage?.uploadDiagnostics()}:{})};
 }
 const {TelegramStorage}=require('../storage/telegram.cjs');
 const {MultiDrive,validTitle}=require('./multi-drive.cjs');let multi=null;

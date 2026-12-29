@@ -28,11 +28,31 @@ class TelegramStorage{
  activity(){return this.sharedActivity?this.sharedActivity():{playbacks:this.playbacks,lastRead:this.lastRead,downloads:this.downloads};}
  qosActivity(){return priorityActivity(this.activity(),this.plexPriority);}
  configurePerformance(id,cacheSize,mbps=1000,plexPriority=this.plexPriority){this.plexPriority=plexPriority===true;this.performance=profileFor(id);this.cacheSize=cacheSize;this.uploadControl.profile=this.performance;this.uploadControl.window=Math.min(this.performance.uploadWorkers,Math.max(1,this.uploadControl.window));this.uploadPacer.configure(mbps);if(this.queue)this.queue.configureStages(this.performance);this.uploadPool.max=this.uploadConcurrency();this.uploadPool.pump();}
- uploadConcurrency(){
-  const gate=this.uploadCooldown;
-  const limit=this.uploadControl.limit(this.qosActivity(),gate);
+ uploadBudget(){
+  const gate=this.uploadCooldown,control=this.uploadControl,activity=this.qosActivity();
+  const turbo=this.performance.id==='turbo';
   const start=gate.accepted<8?1:gate.accepted<32?2:gate.accepted<96?4:12;
-  return gate.uploadLimit(Math.min(start,limit,this.performance.id==='turbo'?12:this.uploadControl.sequentialLimit(gate)));
+  const base=Math.min(start,control.limit(activity,gate),turbo?12:control.sequentialLimit(gate));
+  const canProbe=turbo&&base===12&&gate.accepted>=192&&!priority(activity)
+   &&gate.uploadLimit(18)===18&&!Number.isFinite(gate.rateLimit())&&gate.until<=Date.now();
+  const limit=gate.uploadLimit(canProbe?control.turbo.width:base);
+  const reason=gate.until>Date.now()?'telegram':gate.uploadLimit(18)<18||Number.isFinite(gate.rateLimit())&&gate.uploadUntil?'recovery':
+   priority(activity)?'plex':start<12?'startup':!turbo?'profile':base<12?'adaptive':canProbe?'turbo':'baseline';
+  return {limit,reason,canProbe};
+ }
+ uploadConcurrency(){return this.uploadBudget().limit;}
+ uploadWorkers(){
+  // Round up locally. The shared FIFO pool enforces the exact global cap.
+  const files=Math.max(1,this.queue?.uploadStage?.active||this.activeUploads);
+  return Math.ceil(this.uploadConcurrency()/files);
+ }
+ uploadDiagnostics(){
+  const control=this.uploadControl;
+  return {...this.uploadBudget(),profile:this.performance.id,activeBlocks:this.uploadPool.active,
+   queuedBlocks:this.uploadPool.waiting.length,activeFiles:this.queue?.uploadStage?.active||this.activeUploads,
+   latencyMs:control.samples?Math.round(control.mean):null,targetMbps:this.uploadPacer.mbps,
+   recoveryMbps:Number.isFinite(this.uploadCooldown.rateLimit())?this.uploadCooldown.rateLimit():null,
+   lastSampleMbps:control.turbo.mbps,probing:!!control.turbo.previous};
  }
  verificationConcurrency(){return Math.max(1,Math.min(verificationWidth(this.performance,this.qosActivity(),this.readCooldown),Math.floor(this.readCooldown.concurrency(12)/Math.max(1,this.queue?.verifyStage?.active||1))));}
  async sendJournal(messages){return publishOrdered(this.client,messages,message=>this.readCooldown.interactive(()=>this.guardedRead(()=>this.client.sendMessage(this.peer,{message,parseMode:undefined,silent:true}),{stage:'publicar índice',method:'messages.sendMessage'})));}
@@ -120,8 +140,12 @@ class TelegramStorage{
  const method=large?'upload.saveBigFilePart':'upload.saveFilePart';
  const waiting=until=>{transfer.waitUntil=until;transfer.waitSource=this.uploadCooldown.source;transfer.state='esperando Telegram';transfer.mbps=0;transfer.instantMbps=0;transfer.etaSeconds=null;};
  let measured=0;
- const options={size,signal,cooldown:this.uploadCooldown,read,workers:()=>{const n=Math.max(1,Math.floor(this.uploadConcurrency()/Math.max(1,this.queue?.uploadStage?.active||this.activeUploads)));transfer.workers=n;return n;},send:(index,total,bytes)=>{this.uploadPool.max=this.uploadConcurrency();return this.uploadPool.run(async()=>{this.uploadCooldown.check();await this.uploadPacer.wait(bytes.length,signal,this.uploadCooldown.rateLimit());this.uploadCooldown.check();const request=large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes});let started;
- try{const ok=await nativeUploadPart(this.client,request,{signal,beforeSend:()=>{this.uploadCooldown.check();transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;started=Date.now();}});if(ok===true){this.uploadCooldown.uploadAccepted();this.uploadControl.success(Date.now()-started);}return ok;}catch(e){if(transientCode(e)&&!e.localCooldown)this.uploadControl.failure();if(floodSeconds(e)!==null&&e.cooldownGate!==this.uploadCooldown)this.uploadCooldown.observeUpload(e,method);throw e;}finally{this.uploadPool.max=this.uploadConcurrency();}},signal);},onProgress:bytes=>{this.sessionMeter?.acknowledge(bytes-measured);measured=bytes;if(!signal?.aborted){update(confirmed+bytes);if(this.uploadCooldown.until>Date.now())waiting(this.uploadCooldown.until);else{transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;}}},onWait:waiting,onFlood:(e,context)=>this.diagnostics?.record(e,{...context,id:checkpoint.id,path:transfer.path,total:stat.size,bytes:transfer.bytes,confirmed})};
+ const options={size,signal,cooldown:this.uploadCooldown,read,workers:()=>{const n=this.uploadWorkers();transfer.workers=n;return n;},send:(index,total,bytes)=>{this.uploadPool.max=this.uploadConcurrency();return this.uploadPool.run(async()=>{this.uploadCooldown.check();await this.uploadPacer.wait(bytes.length,signal,this.uploadCooldown.rateLimit());this.uploadCooldown.check();const request=large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes});let started;
+ try{const ok=await nativeUploadPart(this.client,request,{signal,beforeSend:()=>{this.uploadCooldown.check();transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;started=Date.now();}});if(ok===true){this.uploadCooldown.uploadAccepted();const ms=Date.now()-started;
+ this.uploadControl.success(ms);
+ const probe=this.uploadControl.turbo;
+ if(this.uploadBudget().canProbe)probe.observe(bytes.length,ms);
+ else if(probe.width>12||probe.sample)probe.reset();}return ok;}catch(e){if(transientCode(e)&&!e.localCooldown)this.uploadControl.failure();if(floodSeconds(e)!==null&&e.cooldownGate!==this.uploadCooldown){this.uploadControl.turbo.reset();this.uploadCooldown.observeUpload(e,method);}throw e;}finally{this.uploadPool.max=this.uploadConcurrency();}},signal);},onProgress:bytes=>{this.sessionMeter?.acknowledge(bytes-measured);measured=bytes;if(!signal?.aborted){update(confirmed+bytes);if(this.uploadCooldown.until>Date.now())waiting(this.uploadCooldown.until);else{transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;}}},onWait:waiting,onFlood:(e,context)=>this.diagnostics?.record(e,{...context,id:checkpoint.id,path:transfer.path,total:stat.size,bytes:transfer.bytes,confirmed})};
 
  const count=await sendParts(options);
  const uploaded=large?new Api.InputFileBig({id:fileId,parts:count,name:remoteName}):new Api.InputFile({id:fileId,parts:count,name:remoteName,md5Checksum:md5.digest('hex')});
