@@ -142,3 +142,8 @@ body:has(.modern-page:not([hidden])) main{background:linear-gradient(145deg,#191
 .cancelled-heading{display:block;color:#ffb77e;font-size:12px;padding:9px 0 4px}.transfer-buttons{flex-wrap:wrap}.transfer-buttons small{font-size:11px;color:#b6beca;max-width:240px}.queue-row .transfer-buttons{flex-shrink:0}
 
 .unit-hold-notice{border:1px solid #ff852959;background:#ff85290e;border-radius:9px;padding:8px 11px;margin:8px 0}.unit-hold-notice[hidden]{display:none!important}.unit-hold-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:5px 0;color:#ffbd8d;font-size:12px}.unit-hold-row span{flex:1}.unit-hold-row button{flex-shrink:0}@media(max-width:700px){.unit-hold-row{flex-wrap:wrap}}
+
+.session-bar:not([hidden]){display:flex;flex-wrap:wrap;gap:5px 20px;margin:9px 0;padding:9px 12px;background:rgba(128,142,166,.08);border-radius:8px;font-size:12px}
+.session-bar strong{margin-left:4px;font-variant-numeric:tabular-nums}
+.premium-notice:not([hidden]){padding:9px 12px;border-left:3px solid #ff942e;background:rgba(255,148,46,.12);font-size:13px}
+#eventScope{max-width:100%;padding:7px;border-radius:7px;font:inherit}

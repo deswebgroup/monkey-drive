@@ -156,3 +156,11 @@ Inteligente y Equilibrado reciben hasta dos transferencias de Rclone por unidad,
 El envío comienza con un bloque en vuelo. Un rechazo de Telegram reduce el ritmo de los siguientes bloques y conserva el plazo solicitado más largo sin multiplicarlo. La espera de los bloques de subida está separada del control de lecturas. Un límite persistente de Telegram puede seguir impidiendo terminar la carga.
 
 Si aparece PATH_CANCELLED, abre Transferencias y revisa Canceladas. Usa Restaurar carga para probar con un archivo. Puedes restaurar las cargas canceladas de una carpeta con el botón del grupo. La acción pide confirmación y comprueba cada temporal. Reanudar todo conserva las cancelaciones. Liberar ruta descarta el temporal y no sirve para reanudar.
+
+## Windows 1.1.24 — diagnóstico de restricciones por sesión
+
+En Inicio y Diagnóstico, la barra de sesión muestra el tipo de cuenta, la velocidad efectiva y las respuestas de espera generales y Premium. La alerta de subida Premium requiere un FLOOD_PREMIUM_WAIT al guardar bloques. Las esperas de lectura se distinguen de las de subida. El adaptador de GramJS 2.26.22 conserva el código antes de que se pierda la distinción, sin cambiar el tiempo solicitado ni los reintentos.
+
+La velocidad efectiva divide los bits aceptados en la fase de subida entre el tiempo con envíos activos, incluidas las esperas. Dos envíos simultáneos comparten el mismo tiempo. No mide documentos finalizados ni incluye la verificación posterior. Los bloques de reparación no incrementan el progreso. Al reiniciar una carga completa, sus nuevos envíos cuentan como tráfico.
+
+La sesión empieza al abrir el programa y se reinicia al cerrar sesión en Telegram. Diagnóstico muestra por defecto la sesión actual. El selector permite consultar y copiar también los eventos anteriores. La lista conserva los últimos 500 eventos entre todas las sesiones. Los contadores de la sesión activa se calculan por respuesta RPC, incluso si la lista se llena. Las rutas virtuales aparecen en los informes. Los registros anteriores a 1.1.24 no permiten deducir retroactivamente la clase de espera.

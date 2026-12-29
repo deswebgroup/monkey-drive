@@ -21,9 +21,13 @@ function capture(e,context={}){
 }
 function annotate(e,context){if(e&&typeof e==='object'&&!e.diagnostic)e.diagnostic=context;return e;}
 class DiagnosticLog{
- constructor(file){this.file=file;this.entries=[];this.tail=Promise.resolve();this.status='disponible';}
+ beginSession(){this.sessionId=randomUUID();this.startedAt=Date.now();}
+ constructor(file){this.beginSession();this.file=file;this.entries=[];this.tail=Promise.resolve();this.status='disponible';}
  async load(){try{const a=JSON.parse(await fs.readFile(this.file,'utf8'));if(!Array.isArray(a))throw Error('Invalid log');this.entries=a.slice(-500);}catch(e){if(e.code!=='ENOENT')this.status='no se pudo leer el registro anterior';}return this;}
- record(e,context={}){const item=capture(e,context);this.entries.push(item);if(this.entries.length>500)this.entries.shift();const work=this.tail.then(async()=>{await fs.mkdir(path.dirname(this.file),{recursive:true});const tmp=this.file+'.'+randomUUID()+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(this.entries),{mode:0o600});await fs.rename(tmp,this.file);this.status='disponible';}finally{await fs.rm(tmp,{force:true});}});this.tail=work.catch(()=>{this.status='no se pudo guardar el registro';});return item;}
- snapshot(){return {status:this.status,entries:this.entries.slice().reverse()};}
+ record(e,context={}){const item={...capture(e,context),sessionId:this.sessionId};this.entries.push(item);if(this.entries.length>500)this.entries.shift();const work=this.tail.then(async()=>{await fs.mkdir(path.dirname(this.file),{recursive:true});const tmp=this.file+'.'+randomUUID()+'.tmp';try{await fs.writeFile(tmp,JSON.stringify(this.entries),{mode:0o600});await fs.rename(tmp,this.file);this.status='disponible';}finally{await fs.rm(tmp,{force:true});}});this.tail=work.catch(()=>{this.status='no se pudo guardar el registro';});return item;}
+ snapshot(scope='all'){
+  const entries=this.entries.filter(e=>scope==='all'||(scope==='current')===(e.sessionId===this.sessionId));
+  return {status:this.status,scope,startedAt:this.startedAt,entries:entries.reverse()};
+ }
 }
 module.exports={DiagnosticLog,capture,annotate,codeOf};
