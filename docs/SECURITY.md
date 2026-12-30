@@ -55,3 +55,9 @@ Android 1.1.4: vinculaciones cifradas por cuenta y no expuestas hasta GetMe; com
 Firma Android: [registro y custodia de firma](FIRMA_ANDROID.md). La huella pública registrada es referencia para comprobar futuras APK; comparar tras cada firma. La clave privada permanece exclusivamente bajo custodia del propietario; respaldo cifrado recomendado. No subir JKS/keystore/contraseñas. No confundir verificación de firma con auditoría de seguridad.
 
 Windows 1.1.4: se preserva integridad de bloques y verificación SHA-256, límites de concurrencia y espera impuesta por Telegram; sin eludir cuotas. Caché local puede conservar datos 12 h y sigue sujeta a límites flexibles de Rclone. No almacenar ni publicar secretos en diagnóstico.
+
+
+## 29/12/2026 — Validación operativa y próxima etapa Recovery & Integrity
+El propietario confirma reproducción desde tres PCs: Lenovo dedicado a Plex (T:), All-in-One dedicado a cargas y PC del trabajo para seguimiento y reproducción; Android 1.1.14 permite abrir y reproducir contenido. Son resultados de campo reportados, no certificación de recuperación integral. Windows: README documenta hasta 1.1.26; 1.1.27 fue aprobada previamente, publicación y versión instalada no verificadas en esta revisión. Mantener la versión funcional y un escritor por canal; no modificar motor, formatos, credenciales ni Android sin necesidad. Próxima versión: priorizar recuperación e integridad según docs/ROADMAP.md. No considerar Telegram copia única ni garantía de disponibilidad.
+
+La recuperación de metadatos no recupera bytes eliminados de Telegram. Mantener copia independiente de contenido irremplazable; respaldos cifrados, acceso mínimo, sin tokens/sesiones, pruebas de restauración periódicas. Auditoría de solo lectura por defecto; no limpiar mensajes ni caché como reparación automática.
