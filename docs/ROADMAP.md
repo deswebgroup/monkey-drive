@@ -122,3 +122,15 @@ Alpha 5: verificar caché, reserva, diagnóstico y prioridad por documento; comp
 
 - [x] Windows 1.1.4: Monkey Plex Engine, recuperación y caché de lectura, prioridad y diagnóstico básico.
 - [ ] CI oficial y pruebas reales Plex Web/móvil, múltiples sesiones y carga simultánea. Media Optimizer FFprobe/FFmpeg queda separado.
+
+
+## 29/12/2026 — Validación operativa y próxima etapa Recovery & Integrity
+El propietario confirma reproducción desde tres PCs: Lenovo dedicado a Plex (T:), All-in-One dedicado a cargas y PC del trabajo para seguimiento y reproducción; Android 1.1.14 permite abrir y reproducir contenido. Son resultados de campo reportados, no certificación de recuperación integral. Windows: README documenta hasta 1.1.26; 1.1.27 fue aprobada previamente, publicación y versión instalada no verificadas en esta revisión. Mantener la versión funcional y un escritor por canal; no modificar motor, formatos, credenciales ni Android sin necesidad. Próxima versión: priorizar recuperación e integridad según docs/ROADMAP.md. No considerar Telegram copia única ni garantía de disponibilidad.
+
+### Criterios de aceptación de la próxima versión (numeración por confirmar)
+- [ ] Inventario por cuenta/canal: rutas, tamaños, segmentos, referencias, hashes existentes y estado verificado/no verificado; distinguir archivos directos sin hash original.
+- [ ] Puntos de control consistentes, versionados, con manifiesto y checksum; captura atómica del índice confirmado, pendientes separados; exportación cifrada a almacenamiento independiente, sin sesiones ni secretos; retención configurable sin borrar último respaldo válido.
+- [ ] Auditoría rápida de referencias y tamaños; auditoría profunda de lectura y SHA-256 cuando exista hash de origen; informar faltantes, discrepancias, inaccesibles y no verificables, sin falsos positivos de integridad. Pausable, reanudable, limitada por recursos, prioridad Plex y FloodWait.
+- [ ] Restauración simulada primero, comparación de diferencias, confirmación explícita y respaldo previo; restaurar en perfil aislado, nunca borrar mensajes remotos ni sobrescribir archivos automáticamente. Reconstruir desde registros Telegram y puntos de control; reportar referencias irrecuperables.
+- [ ] Exportación masiva de archivos recuperables con verificación, historial de auditorías y restauraciones, informes sin secretos. Centro de seguridad con estados reales y fecha de última comprobación.
+- [ ] Prueba de instalación limpia en equipo independiente, pérdida simulada de índice, respaldo corrupto, segmento faltante, interrupción, conflictos y compatibilidad Android 1.1.14; comparar inventario y hashes, reproducción Plex durante auditoría y recuperación. Hitos sugeridos 500 GB, 1, 2, 5 y 10 TB, no límites técnicos. No publicar hasta validar regresiones y recuperación.
