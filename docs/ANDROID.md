@@ -32,3 +32,7 @@ Se reutiliza el blob PNG original de Windows (`src/desktop/monkey.png`) como `dr
 
 ### Firma local confirmada (26/12/2026)
 Android 1.1.4 fue firmada por el propietario con su JKS propio; apksigner verificó v2 y v3 en la captura de PowerShell. Consultar [FIRMA_ANDROID.md](FIRMA_ANDROID.md) para ubicación, alias, identidad pública y procedimiento repetible. No regenerar clave, mantener applicationId y aumentar versionCode. Pruebas reales pendientes; el certificado público completo todavía no se ha exportado.
+
+
+## 29/12/2026 — Validación operativa y próxima etapa Recovery & Integrity
+El propietario confirma reproducción desde tres PCs: Lenovo dedicado a Plex (T:), All-in-One dedicado a cargas y PC del trabajo para seguimiento y reproducción; Android 1.1.14 permite abrir y reproducir contenido. Son resultados de campo reportados, no certificación de recuperación integral. Windows: README documenta hasta 1.1.26; 1.1.27 fue aprobada previamente, publicación y versión instalada no verificadas en esta revisión. Mantener la versión funcional y un escritor por canal; no modificar motor, formatos, credenciales ni Android sin necesidad. Próxima versión: priorizar recuperación e integridad según docs/ROADMAP.md. No considerar Telegram copia única ni garantía de disponibilidad.
