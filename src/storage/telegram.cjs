@@ -40,6 +40,10 @@ class TelegramStorage{
    priority(activity)?'plex':start<12?'startup':!turbo?'profile':base<12?'adaptive':canProbe?'turbo':'baseline';
   return {limit,reason,canProbe};
  }
+ dispatchLimit(){
+  const recovery=this.uploadCooldown.rateLimit();
+  return this.uploadBudget().canProbe?Math.min(recovery,this.uploadControl.turbo.pacingMbps()):recovery;
+ }
  uploadConcurrency(){return this.uploadBudget().limit;}
  applyUploadLimit(readGate){
   const budget=this.uploadBudget(),pool=this.uploadPool;
@@ -62,7 +66,7 @@ class TelegramStorage{
   const control=this.uploadControl;
   return {...this.uploadBudget(),profile:this.performance.id,activeBlocks:this.uploadPool.active,
    queuedBlocks:this.uploadPool.waiting.length,activeFiles:this.queue?.uploadStage?.active||this.activeUploads,
-   latencyMs:control.samples?Math.round(control.mean):null,targetMbps:this.uploadPacer.mbps,
+   latencyMs:control.samples?Math.round(control.mean):null,targetMbps:this.uploadPacer.mbps,dispatchMbps:Math.min(this.uploadPacer.mbps,this.dispatchLimit()),
    recoveryMbps:Number.isFinite(this.uploadCooldown.rateLimit())?this.uploadCooldown.rateLimit():null,
    limitHistory:this.uploadPool.limitHistory?.slice()||[],...control.turbo.diagnostics()};
  }
@@ -152,8 +156,9 @@ class TelegramStorage{
  const method=large?'upload.saveBigFilePart':'upload.saveFilePart';
  const waiting=until=>{transfer.waitUntil=until;transfer.waitSource=this.uploadCooldown.source;transfer.state='esperando Telegram';transfer.mbps=0;transfer.instantMbps=0;transfer.etaSeconds=null;};
  let measured=0;
- const options={size,signal,cooldown:this.uploadCooldown,read,workers:()=>{const n=this.uploadWorkers();transfer.workers=n;return n;},send:(index,total,bytes)=>{this.applyUploadLimit();return this.uploadPool.run(async()=>{this.uploadCooldown.check();await this.uploadPacer.wait(bytes.length,signal,this.uploadCooldown.rateLimit());this.uploadCooldown.check();const request=large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes});let started;
+ const options={size,signal,cooldown:this.uploadCooldown,read,workers:()=>{const n=this.uploadWorkers();transfer.workers=n;return n;},send:(index,total,bytes)=>{this.applyUploadLimit();return this.uploadPool.run(async()=>{this.uploadCooldown.check();await this.uploadPacer.wait(bytes.length,signal,this.dispatchLimit());this.uploadCooldown.check();const request=large?new Api.upload.SaveBigFilePart({fileId,filePart:index,fileTotalParts:total,bytes}):new Api.upload.SaveFilePart({fileId,filePart:index,bytes});let started;const requesting=Date.now();
  try{const ok=await nativeUploadPart(this.client,request,{signal,beforeSend:()=>{this.uploadCooldown.check();transfer.state='subiendo';delete transfer.waitUntil;delete transfer.waitSource;started=Date.now();}});if(ok===true){this.uploadCooldown.uploadAccepted();const ms=Date.now()-started;
+ this.uploadControl.turbo.timing(started-requesting,ms);
  this.uploadControl.success(ms);
  const probe=this.uploadControl.turbo;
  const budget=this.uploadBudget();
@@ -213,7 +218,7 @@ class TelegramStorage{
  }
  async *read(entry,start,end,signal,{verification=false,preview=false,report=true}={}){
  this.downloads++;if(!verification&&!preview){this.playbacks++;this.lastRead=Date.now();}try{for(const {part:p,index,lo,hi} of segmentRanges(entry.parts,start,end)){
- yield* orderedRange({lo,hi,size:p.size,signal,continuous:verification,width:preview?1:verification?()=>this.verificationConcurrency():()=>plexWidth(this.activity().downloads||this.downloads,this.readCooldown.concurrency(12)),load:async pos=>{
+ yield* orderedRange({lo,hi,size:p.size,signal,continuous:verification||!preview,drain:verification,width:preview?1:verification?()=>this.verificationConcurrency():()=>plexWidth(this.activity().downloads||this.downloads,this.readCooldown.concurrency(12)),load:async pos=>{
  if(!verification&&!preview)this.lastRead=Date.now();signal?.throwIfAborted();
  const fetchBlock=readSignal=>{this.readPool.max=this.readCooldown.concurrency(12);this.readPool.backgroundLimit=this.plexPriority?(priority(this.qosActivity())?Math.min(2,this.performance.backgroundReads):this.performance.backgroundReads):12;return this.readPool.run(async()=>{readSignal?.throwIfAborted();
  let b;try{b=await this.guardedRead(()=>remoteBlock({client:this.client,Api,bigInt,document:fresh=>this.document(p,fresh),offset:pos,size:p.size,block:BLOCK}),{stage:verification?'verificación remota':'lectura remota',method:'upload.getFile'});}catch(e){if(entry.parts.length===1||floodSeconds(e)!==null)throw e;const chunks=[];try{for await(const chunk of this.libraryRead(p,pos,Math.min(p.size-1,pos+BLOCK-1),readSignal))chunks.push(chunk);b=Buffer.concat(chunks);}catch(cause){throw segmentError(cause,index,pos,'GramJS');}}this.downSamples.push({t:Date.now(),n:b.length,verification,preview});return b;

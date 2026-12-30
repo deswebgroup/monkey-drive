@@ -35,8 +35,10 @@ test('Turbo descarta ganancia insuficiente, latencia excesiva y muestras interru
   const w=new TurboWindow();
   interval(w,0,60);
   interval(w,12100,count,ms);
+  assert.equal(w.width,15);
+  interval(w,24200,count,ms);
   assert.equal(w.width,12);
-  interval(w,24500,90);
+  interval(w,36300,90);
   assert.equal(w.width,12);
  }
  const w=new TurboWindow();
@@ -68,7 +70,7 @@ test('reparto redondea hacia arriba y el presupuesto respeta Plex, fallo y esper
 test('Turbo vuelve a 15 si el último aumento no ayuda y no crece en perfil conservador',()=>{
  const s=ready();
  const w=s.uploadControl.turbo;
- interval(w,0,60);interval(w,12100,75);interval(w,24200,75);
+ interval(w,0,60);interval(w,12100,75);interval(w,24200,75);interval(w,36300,75);
  assert.equal(s.uploadConcurrency(),15);
  s.configurePerformance('balanced','20',20,false);
  assert.ok(s.uploadConcurrency()<=6);
@@ -111,10 +113,10 @@ for(const target of [18,24])test('tres archivos alcanzan '+target+' bloques glob
 });
 test('una prueba fallida vuelve a 18, espera y vuelve a probar 21 sin reiniciar a 12',()=>{
  const w=new TurboWindow();
- [60,75,90,92].forEach((n,i)=>interval(w,i*12100,n));
+ [60,75,90,92,92].forEach((n,i)=>interval(w,i*12100,n));
  assert.equal(w.width,18);
  assert.equal(w.diagnostics().reductions.at(-1).reason,'insufficient_gain');
- for(let i=4;i<9;i++)interval(w,i*12100,90);
+ for(let i=5;i<10;i++)interval(w,i*12100,90);
  assert.equal(w.width,21);
  w.interrupt('plex');
  assert.equal(w.width,18);
