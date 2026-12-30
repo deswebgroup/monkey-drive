@@ -1,5 +1,7 @@
 # Monkey Drive 1.1
 
+**Continuidad vigente (29/12/2026):** consultar la validación operativa y próxima etapa Recovery & Integrity al final de este documento y en [Roadmap](docs/ROADMAP.md). Las notas de versiones anteriores son históricas.
+
 Aplicación Windows x64 de DESWEBGROUP para acceder a archivos autorizados almacenados en un canal privado de Telegram mediante una unidad virtual configurable. Diseñada para escritorio, con lectura bajo demanda y compatibilidad de prueba con Plex.
 
 **Estado: versión 1.1.0, base de producción adoptada por el propietario el 26 de diciembre de 2026.** CI Windows y publicación exitosos (51908008609). El propietario confirma funcionamiento correcto en su entorno. Esto no constituye certificación general de estabilidad; se mantienen las advertencias de respaldo y validación en otros equipos. Las próximas mejoras se evaluarán sin alterar esta base. Consulta Continuidad y Roadmap.
@@ -176,3 +178,7 @@ En Diagnóstico → Copiar, el apartado uploadEngine indica limit (cupo global),
 Turbo prueba 12, 15, 18, 21 y 24 bloques globales. Conserva en memoria el último nivel validado mientras se mantenga estable. Tras un aumento sin mejora suficiente espera 60 segundos antes de probar el siguiente nivel desde el último aceptado. Dos intervalos consecutivos con deterioro sostenido reducen un nivel. Las esperas de Telegram, los fallos de transporte y la prioridad de Plex siguen teniendo preferencia. No hace falta cambiar los ajustes ni volver a vincular la cuenta.
 
 En Diagnóstico → Copiar, session muestra peak5sMbps (mayor promedio de cinco segundos), avg30sMbps y avg60sMbps. Se calculan con bytes confirmados y tiempo activo de subida, incluidas esperas. Un valor null indica que falta completar la ventana. En uploadEngine se incluyen stableBlocks, bestSample, reductions y limitHistory. El mejor intervalo registrado puede corresponder a condiciones anteriores. Para comparar versiones, usar la misma carga y revisar avg60sMbps varias veces durante cinco minutos junto con los contadores de esperas.
+
+
+## 29/12/2026 — Validación operativa y próxima etapa Recovery & Integrity
+El propietario confirma reproducción desde tres PCs: Lenovo dedicado a Plex (T:), All-in-One dedicado a cargas y PC del trabajo para seguimiento y reproducción; Android 1.1.14 permite abrir y reproducir contenido. Son resultados de campo reportados, no certificación de recuperación integral. Windows: README documenta hasta 1.1.26; 1.1.27 fue aprobada previamente, publicación y versión instalada no verificadas en esta revisión. Mantener la versión funcional y un escritor por canal; no modificar motor, formatos, credenciales ni Android sin necesidad. Próxima versión: priorizar recuperación e integridad según docs/ROADMAP.md. No considerar Telegram copia única ni garantía de disponibilidad.
