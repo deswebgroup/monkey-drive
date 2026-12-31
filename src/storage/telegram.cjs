@@ -115,6 +115,13 @@ class TelegramStorage{
  for await(const msg of channelHistory(this,plan,{retry:mounting||manual,onWait,sleep})){if(incremental&&plan.full&&this.activity().playbacks>0){this.syncState={...this.syncState,state:'diferida',reason:'playback'};return false;}rows.push(msg);this.syncState.scanned=rows.length;}
  const next=this.syncInventory.prepare(plan,rows),messages=[...next.map.values()];
  let result;await this.tree.change(async nodes=>{if(nodes!==before||this.queue.committing||this.importing)throw Error('SYNC_CONCURRENT');result=authoritative(nodes,messages,this.queue.jobs);if(!compatibleSync(nodes,result.nodes,protectedPaths(this)))throw Error('SYNC_CONCURRENT');if(plan.full&&!this.busy&&!this.queue.running&&!this.writePaths?.size&&!this.activity().playbacks)await this.compactIndex(result.nodes,messages);return result.nodes;});this.syncInventory.commit(next);
+ // Keep only document IDs for same-channel identity checks, never access hashes.
+ if(plan.full||!this.channelDocIds)this.channelDocIds=new Map();
+ for(const row of rows){
+  const doc=documentOf(row);
+  if(doc?.id)this.channelDocIds.set(row.id,String(doc.id));
+  else this.channelDocIds.delete(row.id);
+ }
  this.inventory={documents:messages.filter(m=>documentOf(m)).length,bytes:messages.reduce((sum,m)=>sum+(Number(documentOf(m)?.size)||0),0),at:Date.now()};if(plan.full)this.documents.clear();this.syncState={state:'completado',files:result.nodes.filter(n=>!n.dir).length,added:result.added,removed:result.removed,scanned:rows.length,mode:plan.full?'completa':'incremental',skipped:result.skipped,at:Date.now()};return true;
  }catch(e){if(e.message==='SYNC_CONCURRENT'||floodSeconds(e)!==null){if(e.cooldownGate!==this.readCooldown&&this.readCooldown.observe(e,'sincronización')!==null)this.diagnostics?.record(e,{stage:'sincronización'});this.syncState={...this.syncState,state:'diferida',reason:e.message==='SYNC_CONCURRENT'?'writing':'telegram',waitSeconds:0,retryAt:this.readCooldown.until};return false;}this.diagnostics?.record(e,{stage:'sincronización'});this.syncState={...this.syncState,state:'error',waitSeconds:0};this.lastError='No se pudo sincronizar el canal; índice local conservado.';return false;}
  }

@@ -209,3 +209,9 @@ Al abrir la aplicación, la unidad principal sincroniza el canal una sola vez an
 En Mis archivos, selecciona la unidad y pulsa Sincronizar. El aviso indica la letra, mensajes revisados, pausas de Telegram y el resultado. El índice actualizado muestra la hora y el total de archivos registrados. La sincronización incremental consulta mensajes posteriores al último registro. El estado de cada transferencia y la comprobación SHA-256 se consultan por separado en Transferencias.
 
 Selecciona hasta 200 archivos y pulsa Eliminar o abre el menú del archivo. Confirma para moverlos a la carpeta Papelera Monkey Drive de la unidad. En Más → Abrir papelera, selecciona un archivo y pulsa Restaurar. Si ya existe otro en la ruta original, usa Mover para elegir una ubicación distinta. La papelera se sincroniza con los demás dispositivos y conserva el contenido en Telegram. No libera espacio ni reemplaza una copia de seguridad. Esta función corresponde al explorador interno. No modifica la eliminación desde Windows.
+
+## Windows 1.1.30 — eliminación definitiva
+
+Esta versión reemplaza el envío a la papelera. En Mis archivos, selecciona uno o más archivos de la unidad y pulsa Eliminar. También puedes solicitarlo desde el Explorador de Windows con la unidad montada. Comprueba la unidad y las rutas en la ventana de Monkey Drive. Cancelar es la opción predeterminada. Eliminar definitivamente quita los mensajes del canal de Telegram, incluidos los segmentos del archivo. No se puede deshacer. Afecta a todos los equipos vinculados cuando actualicen el inventario. No elimina copias independientes. No se vacía la papelera anterior. Para recuperar una entrada antigua usa Mover.
+
+Se admiten hasta 100 mensajes por operación. Las carpetas no se borran de forma recursiva. Si aparece un plazo de Telegram, espera sin repetir la acción y sincroniza antes de volver a confirmar. Las restricciones, archivos en uso y permisos insuficientes pueden impedir el borrado.

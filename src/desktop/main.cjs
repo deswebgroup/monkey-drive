@@ -30,7 +30,52 @@ function diagnosticReport(scope){
 }
 const {TelegramStorage}=require('../storage/telegram.cjs');
 const {MultiDrive,validTitle}=require('./multi-drive.cjs');let multi=null;
-const {startDav}=require('../storage/dav.cjs');
+const {startDav:createDav}=require('../storage/dav.cjs');
+const {permanentDelete}=require('../storage/permanent-delete.cjs');
+function deleteMessage(e){
+ const code=e.errorMessage||e.message;
+ if(floodSeconds(e)!==null)return 'Telegram pide esperar '+floodSeconds(e)+' s. Al terminar, sincroniza y comprueba el archivo antes de intentarlo de nuevo.';
+ if(/DELETE_FORBIDDEN|ADMIN_REQUIRED|CHANNEL_PRIVATE/.test(code))return 'Telegram no permite borrar este mensaje. Revisa los permisos de eliminación del canal.';
+ if(code==='DELETE_SELECTION')return 'Selecciona solo archivos, con un máximo de 100 mensajes de Telegram por operación.';
+ if(code==='DELETE_BUSY')return 'Archivo en uso o con operaciones pendientes. Espera a que terminen.';
+ if(code==='DELETE_CHANGED'||code==='DELETE_SHARED'||code==='DELETE_CHANNEL')return 'No se pudo validar el archivo y su canal. Sincroniza antes de continuar.';
+ return 'No se pudo confirmar la eliminación. Revisa el canal y sincroniza antes de repetir.';
+}
+async function deleteConfirmed(c,paths,reading,live,windows){
+ const s=c.storage;
+ try{
+  return await permanentDelete(s,paths,{
+   reading,queue:()=>c.child.queue(),
+   active:()=>live()&&!stopping&&!quitting&&!!win&&!win.isDestroyed()&&
+    (s===storage?child===c.child:multi?.live.get(s.channelId)?.child===c.child),
+   confirm:async(names,count)=>{
+    const list=names.map(n=>c.drive+':/'+n).join('\n');
+    if(win.isMinimized())win.restore();
+    win.show();win.focus();
+    const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancelar','Eliminar definitivamente'],
+     defaultId:0,cancelId:0,noLink:true,
+     message:names.length===1?'¿Seguro que deseas eliminar este archivo?':'¿Seguro que deseas eliminar estos '+names.length+' archivos?',
+     detail:(windows?'Solicitud de Windows. ':'')+'Se eliminarán del canal de Telegram y de las unidades sincronizadas. No se pueden recuperar. Sin papelera.\n\n'+list+'\n\nMensajes de Telegram: '+count});
+    return r.response===1;
+   }
+  });
+ }catch(e){
+  diagnosticLog?.record(e,{stage:'WebDAV',method:'DELETE',path:paths[0]});
+  const message=deleteMessage(e);
+  if(windows&&win&&!win.isDestroyed())void dialog.showMessageBox(win,{type:'warning',message});
+  throw new UserMessage(message);
+ }
+}
+function startDav(s){
+ s.windowsDelete=(path,reading,live)=>locked(async()=>{
+  const primary=s===storage;
+  const mounted=primary?child:multi?.live.get(s.channelId)?.child;
+  const drive=primary?config.drive:multi?.units.find(u=>u.id===s.channelId)?.drive;
+  if(!mounted||!drive)throw Error('DELETE_BUSY');
+  return deleteConfirmed({storage:s,child:mounted,drive},[path],reading,live,true);
+ });
+ return createDav(s);
+}
 const {mount,letter}=require('../mount/windows.cjs');
 const {merge}=require('../mount/queue-view.cjs');
 const {configured}=require('../auth/app-config.cjs');
@@ -231,29 +276,10 @@ app.whenReady().then(async()=>{
  }catch(e){diagnosticLog?.record(e,{stage:'organizar biblioteca'});throw new UserMessage('Movidos '+moved+' de '+moves.length+'. Revisa las rutas y sincroniza antes de repetir. No se retransmitieron archivos.');}
  return status();
  }
- register('trashFiles',(paths,id,restore=false)=>locked(async()=>{
-  if(typeof restore!=='boolean')throw new UserMessage('Acción no válida.');
-  const c=writableContext(id),s=c.storage;
-  const {planTrash,BIN}=require('../storage/trash.cjs');
-  let plan;
-  try{plan=planTrash(s.tree,paths,restore);}
-  catch{throw new UserMessage(restore?'La ruta original no está disponible. Usa Mover para elegir otro destino.':'Selecciona de 1 a 200 archivos de una unidad, sin carpetas.');}
-  const answer=await dialog.showMessageBox(win,{type:'question',cancelId:0,defaultId:0,
-   buttons:['Cancelar',restore?'Restaurar':'Mover a la papelera'],
-   message:restore?'¿Restaurar en '+c.drive+':/'+plan[0].to+'?':'¿Mover '+paths.length+' archivo(s) de '+c.drive+': a la papelera?',
-   detail:paths.slice(0,5).join('\n')+(paths.length>5?'\n… y '+(paths.length-5)+' más':'')+'\n\n'+
-    (restore?'Se conservará el documento original.':'Se moverán a '+BIN+' en esta unidad y en los dispositivos sincronizados. No se borrarán de Telegram ni se liberará espacio.')});
-  if(answer.response!==1)return {cancelled:true};
-  try{
-   const queued=await c.child.queue();
-   await c.dav.trashFiles(plan,queued);
-  }catch(e){
-   diagnosticLog?.record(e,{stage:'papelera'});
-   if(e.message==='TRASH_BUSY')throw new UserMessage('Hay lecturas, escrituras o transferencias pendientes. Espera a que terminen.');
-   if(floodSeconds(e)!==null)throw e;
-   throw new UserMessage('No se pudo confirmar el cambio. Sincroniza y revisa las rutas antes de repetir.');
-  }
-  return status();
+ register('deleteFiles',(paths,id)=>locked(async()=>{
+  const c=writableContext(id);
+  const result=await c.dav.deleteSelected((reading,live)=>deleteConfirmed(c,paths,reading,live,false));
+  return result.cancelled?result:status();
  }));
  register('explorerMove',(sources,destination,id='primary',name)=>locked(async()=>explorerMove(writableContext(id),sources,destination,name)));
  register('createFolder',(parent,name,id='primary')=>locked(async()=>{const c=writableContext(id),{valid}=require('../storage/tree.cjs');if(typeof parent!=='string'||parent&&!valid(parent)||!c.storage.tree.get(parent)?.dir||!require('../storage/catalog.cjs').safeName(name)||name==='.'||name==='..')throw Error('Ruta inválida');const target=path.win32.join(virtualPath(c,parent),name);await fs.mkdir(target);return status();}));

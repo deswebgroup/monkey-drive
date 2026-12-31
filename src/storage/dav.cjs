@@ -57,6 +57,14 @@ async function startDav(storage){
  }
  if(storage.queue.jobs.some(j=>j.path.toLowerCase()===k||(method!=='MKCOL'&&j.path.toLowerCase().startsWith(k+'/')))){rejectWrite(409,'PATH_PENDING');return;}
  if(method==='MKCOL'){if(entry){res.writeHead(405).end();return;}await tree.mkdir(p,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
+ if(method==='DELETE'&&entry&&!entry.dir&&storage.windowsDelete){
+  try{
+   const result=await storage.windowsDelete(entry.path,reading,()=>!stopping&&!res.destroyed);
+   if(result.cancelled){rejectWrite(403,'DELETE_CANCELLED');return;}
+   res.writeHead(204).end();
+  }catch(e){if(!res.destroyed)rejectWrite(409,'DELETE_NOT_CONFIRMED');}
+  return;
+ }
  if(method==='DELETE'){if(protectedRoot(p)||/^Telegram App\//i.test(p)&&!entry?.dir){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}if(entry.dir){if(tree.children(p).length){rejectWrite(409,'DIRECTORY_NOT_EMPTY');return;}await tree.removeEmpty(p,storage.publishPath?record=>storage.publishPath(record):undefined);}else await tree.remove(p);res.writeHead(204).end();return;}
  if(method==='MOVE'){if(protectedRoot(p)){rejectWrite(403,'DIRECT_MOVE_ONLY');return;}if(!entry){res.writeHead(404).end();return;}const dest=new URL(req.headers.destination||'', 'http://'+req.headers.host);if(dest.host!==req.headers.host){res.writeHead(403).end();return;}const target=route(dest.pathname);if(tree.get(target)&&target.toLowerCase()!==p.toLowerCase()){res.writeHead(412).end();return;}if(storage.queue.jobs.some(j=>overlap(j.path,target))){rejectWrite(409,'PATH_PENDING');return;}await tree.move(p,target,storage.publishPath?record=>storage.publishPath(record):undefined);res.writeHead(201).end();return;}
  if(entry?.dir||!tree.parent(p)?.dir){rejectWrite(409,'PARENT_UNAVAILABLE');return;}
@@ -82,7 +90,12 @@ async function startDav(storage){
  });
  server.on('connection',s=>{sockets.add(s);s.once('close',()=>sockets.delete(s));});
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
- return {async trashFiles(plan,queued){
+ return {async deleteSelected(run){
+  if(stopping||writing||metadata)throw Error('DELETE_BUSY');
+  metadata=true;writing++;
+  try{return await run(reading,()=>!stopping);}
+  finally{metadata=false;writing--;}
+ },async trashFiles(plan,queued){
   if(stopping||metadata)throw Error('TRASH_BUSY');
   metadata=true;writing++;
   try{await require('./trash.cjs').applyTrash(storage,plan,queued,reading);}
