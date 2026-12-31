@@ -1,4 +1,5 @@
 'use strict';
+const {history:channelHistory}=require('./mount-sync.cjs');
 const {Api}=require('telegram'), bigInt=require('big-integer');
 const fs=require('node:fs/promises'),path=require('node:path');
 const {createHash}=require('node:crypto');
@@ -104,13 +105,13 @@ class TelegramStorage{
  const backup=path.join(path.dirname(this.tree.file),'checkpoint-backup.json'),tmp=backup+'.'+randomBytes(8).toString('hex');try{const f=await fs.open(tmp,'wx');try{await f.writeFile(JSON.stringify(value));await f.sync();}finally{await f.close();}await fs.rename(tmp,backup);}finally{await fs.rm(tmp,{force:true});}this.checkpointState={state:'verificado',at:Date.now(),records:count};
  }catch(e){this.diagnostics?.record(e,{stage:'checkpoint'});this.checkpointState={state:'error'};} // Alpha: never delete original journal automatically before cross-device validation.
  }
- async syncChannel({incremental=false}={}){
+ async syncChannel({incremental=false,mounting=false,onWait,sleep}={}){
  if(this.syncState.state==='sincronizando'||this.importing)return false;
  if(this.queue.committing||!incremental&&(this.busy||this.queue.running)){this.syncState={...this.syncState,state:'diferida'};return false;}
  this.syncState={...this.syncState,state:'sincronizando'};
  try{
  const before=this.tree.nodes;const plan=this.syncInventory.plan(incremental,{deferFull:!!this.activity().playbacks}),rows=[];
- this.readCooldown.check();for await(const msg of this.client.iterMessages(this.peer,plan.full?{}:{minId:plan.minId})){this.readCooldown.check();if(incremental&&plan.full&&this.activity().playbacks>0){this.syncState={...this.syncState,state:'diferida'};return false;}rows.push(msg);}
+ for await(const msg of channelHistory(this,plan,{retry:mounting,onWait,sleep})){if(incremental&&plan.full&&this.activity().playbacks>0){this.syncState={...this.syncState,state:'diferida'};return false;}rows.push(msg);}
  const next=this.syncInventory.prepare(plan,rows),messages=[...next.map.values()];
  let result;await this.tree.change(async nodes=>{if(nodes!==before||this.queue.committing||this.importing)throw Error('SYNC_CONCURRENT');result=authoritative(nodes,messages,this.queue.jobs);if(!compatibleSync(nodes,result.nodes,protectedPaths(this)))throw Error('SYNC_CONCURRENT');if(plan.full&&!this.busy&&!this.queue.running&&!this.writePaths?.size&&!this.activity().playbacks)await this.compactIndex(result.nodes,messages);return result.nodes;});this.syncInventory.commit(next);
  this.inventory={documents:messages.filter(m=>documentOf(m)).length,bytes:messages.reduce((sum,m)=>sum+(Number(documentOf(m)?.size)||0),0),at:Date.now()};if(plan.full)this.documents.clear();this.syncState={state:'completado',added:result.added,removed:result.removed,scanned:rows.length,mode:plan.full?'completa':'incremental',skipped:result.skipped,at:Date.now()};return true;

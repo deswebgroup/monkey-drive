@@ -47,7 +47,7 @@ class MultiDrive{
    const s=await this.makeStorage(d.inputEntity,folder,id);
    s.readOnly=unit.readOnly!==false;s.queue.paused=true;if(this.primary.performance){s.performance=this.primary.performance;s.plexPriority=this.primary.plexPriority;s.premium=this.primary.premium;s.limit=this.primary.limit;s.limitUntil=this.primary.limitUntil;s.uploadControl=this.primary.uploadControl;s.uploadPacer=this.primary.uploadPacer;s.cacheSize=this.primary.cacheSize;}s.queue.remoteStage=this.primary.queue.remoteStage;s.queue.uploadStage=this.primary.queue.uploadStage;s.queue.verifyStage=this.primary.queue.verifyStage;s.writeBudget=this.primary.writeBudget;s.readPool=this.primary.readPool;s.uploadPool=this.primary.uploadPool;s.readCooldown=this.primary.readCooldown;s.uploadCooldown=this.primary.uploadCooldown;s.sharedActivity=()=>this.activity();
    context={storage:s,dav:null,child:null,rcloneJobs:[],rcloneQueueState:'consultando',polling:false,recovery:new VfsRecovery(),timer:null};this.live.set(id,context);
-   if(!await s.syncChannel())throw Error('MULTI_SYNC');
+   if(!await s.syncChannel({mounting:true}))throw Error('MULTI_SYNC');
    context.dav=await this.startDav(s);
    context.child=await this.mount({drive:unit.drive,rclone,dav:context.dav,cache:path.join(folder,s.readOnly?'vfs-readonly':'vfs-readwrite'),diagnostics:this.diagnostics,readOnly:s.readOnly,volumeName:'Monkey Drive '+unit.drive,performance:s.performance,cacheSize:s.cacheSize});
    s.queue.paused=s.readOnly;context.timer=setInterval(()=>{void this.poll(context);if(!this.busy&&!s.importing)s.queue.tick();},1000);context.timer.unref?.();void this.poll(context);

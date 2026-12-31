@@ -199,3 +199,7 @@ En Alto rendimiento, Turbo controla los cambios por latencia y caudal. Una fluct
 Diagnóstico incluye uploadEngine.byLevel (promedio ponderado por tiempo de las muestras completas de cada nivel), senderMs (espera para obtener el emisor), ackMs (tiempo desde el envío hasta la confirmación, incluida la cola de GramJS) y dispatchMbps (techo de envío aplicado). Comparar avg60sMbps, archivos confirmados, esperas y latencia en tandas equivalentes. La actualización mantiene la configuración existente.
 
 La sincronización puede reconstruir carpetas desde el canal original. Los puntos del índice dependen de los documentos de ese canal. La versión 1.1.27 no crea una segunda copia de los archivos ni exporta un respaldo independiente. Se mantiene la prioridad de recuperación definida en docs/ROADMAP.md.
+
+## Windows 1.1.28 — montaje tras una espera de Telegram
+
+Al abrir la aplicación, la unidad principal sincroniza el canal una sola vez antes del montaje. Si Telegram responde FLOOD_WAIT durante el recorrido, deja la aplicación abierta. Se muestra la espera y la lectura continúa automáticamente desde el último mensaje recibido. Evita pulsar Sincronizar y Montar repetidamente. El montaje exige completar el índice. Si se supera el presupuesto de espera, respeta el tiempo indicado y pulsa Montar unidad una sola vez. No es necesario desvincular Telegram ni borrar los datos locales.
