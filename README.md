@@ -203,3 +203,9 @@ La sincronización puede reconstruir carpetas desde el canal original. Los punto
 ## Windows 1.1.28 — montaje tras una espera de Telegram
 
 Al abrir la aplicación, la unidad principal sincroniza el canal una sola vez antes del montaje. Si Telegram responde FLOOD_WAIT durante el recorrido, deja la aplicación abierta. Se muestra la espera y la lectura continúa automáticamente desde el último mensaje recibido. Evita pulsar Sincronizar y Montar repetidamente. El montaje exige completar el índice. Si se supera el presupuesto de espera, respeta el tiempo indicado y pulsa Montar unidad una sola vez. No es necesario desvincular Telegram ni borrar los datos locales.
+
+## Windows 1.1.29 — estado de sincronización y papelera
+
+En Mis archivos, selecciona la unidad y pulsa Sincronizar. El aviso indica la letra, mensajes revisados, pausas de Telegram y el resultado. El índice actualizado muestra la hora y el total de archivos registrados. La sincronización incremental consulta mensajes posteriores al último registro. El estado de cada transferencia y la comprobación SHA-256 se consultan por separado en Transferencias.
+
+Selecciona hasta 200 archivos y pulsa Eliminar o abre el menú del archivo. Confirma para moverlos a la carpeta Papelera Monkey Drive de la unidad. En Más → Abrir papelera, selecciona un archivo y pulsa Restaurar. Si ya existe otro en la ruta original, usa Mover para elegir una ubicación distinta. La papelera se sincroniza con los demás dispositivos y conserva el contenido en Telegram. No libera espacio ni reemplaza una copia de seguridad. Esta función corresponde al explorador interno. No modifica la eliminación desde Windows.
