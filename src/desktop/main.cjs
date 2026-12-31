@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,ipcMain,dialog,Tray,Menu,nativeImage}=require('electron');
+const {app,BrowserWindow,ipcMain,dialog,Tray,Menu,Notification,nativeImage}=require('electron');
 const {thumbnailKey,Thumbnails}=require('./thumbnail.cjs');const thumbnails=new Thumbnails();
 const path=require('node:path'),fs=require('node:fs/promises');
 const {TelegramClient}=require('telegram'),{StringSession}=require('telegram/sessions');
@@ -37,7 +37,20 @@ function deleteMessage(e){
  if(floodSeconds(e)!==null)return 'Telegram pide esperar '+floodSeconds(e)+' s. Al terminar, sincroniza y comprueba el archivo antes de intentarlo de nuevo.';
  if(/DELETE_FORBIDDEN|ADMIN_REQUIRED|CHANNEL_PRIVATE/.test(code))return 'Telegram no permite borrar este mensaje. Revisa los permisos de eliminación del canal.';
  if(code==='DELETE_SELECTION')return 'Selecciona solo archivos, con un máximo de 100 mensajes de Telegram por operación.';
- if(code==='DELETE_BUSY')return 'Archivo en uso o con operaciones pendientes. Espera a que terminen.';
+ const reasons={
+  DELETE_BUSY_SESSION:'La unidad se desconectó. Vuelve a montarla.',
+  DELETE_BUSY_READONLY:'La unidad es de solo lectura.',
+  DELETE_BUSY_IMPORT:'Hay una importación en curso en esta unidad.',
+  DELETE_BUSY_PAUSED:'La cola está pausada. Reanuda la unidad en Actividad.',
+  DELETE_BUSY_COMMIT:'Se está guardando una transferencia en el índice. Vuelve a intentarlo al terminar.',
+  DELETE_BUSY_SYNC:'Se está sincronizando la unidad. Consulta el progreso en Mis archivos.',
+  DELETE_BUSY_READ:'El archivo está abierto. Cierra la reproducción o la vista previa y vuelve a intentarlo.',
+  DELETE_BUSY_WINDOWS:'Windows tiene una escritura pendiente para esta ruta. Revisa Actividad.',
+  DELETE_BUSY_TRANSFER:'Una transferencia usa esta ruta o sus segmentos. Revisa Actividad.',
+  DELETE_BUSY_WRITE:'Windows está escribiendo o modificando la unidad. Vuelve a intentarlo al terminar.',
+  RCLONE_QUEUE:'No se pudo consultar la cola de Windows. Comprueba el montaje.'
+ };
+ if(Object.hasOwn(reasons,code))return reasons[code];
  if(code==='DELETE_CHANGED'||code==='DELETE_SHARED'||code==='DELETE_CHANNEL')return 'No se pudo validar el archivo y su canal. Sincroniza antes de continuar.';
  return 'No se pudo confirmar la eliminación. Revisa el canal y sincroniza antes de repetir.';
 }
@@ -52,7 +65,7 @@ async function deleteConfirmed(c,paths,reading,live,windows){
     const list=names.map(n=>c.drive+':/'+n).join('\n');
     if(win.isMinimized())win.restore();
     win.show();win.focus();
-    const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancelar','Eliminar definitivamente'],
+    const r=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancelar','Eliminar'],
      defaultId:0,cancelId:0,noLink:true,
      message:names.length===1?'¿Seguro que deseas eliminar este archivo?':'¿Seguro que deseas eliminar estos '+names.length+' archivos?',
      detail:(windows?'Solicitud de Windows. ':'')+'Se eliminarán del canal de Telegram y de las unidades sincronizadas. No se pueden recuperar. Sin papelera.\n\n'+list+'\n\nMensajes de Telegram: '+count});
@@ -163,6 +176,15 @@ async function requestSync(s){
   }});
   if(!mounted&&storage===s&&!child&&!busy)setMountState(result.state==='completado'?'pendiente':'error',
    result.state==='completado'?'Índice actualizado. Pulsa Montar unidad.':waitMessage(s)||'No se completó la sincronización. Revisa Diagnóstico.');
+  try{
+   if(win&&!win.isDestroyed()&&!win.isFocused()&&Notification.isSupported()){
+    const drive=s===storage?config.drive:multi?.units.find(u=>u.id===s.channelId)?.drive;
+    const body=result.state==='completado'?'Sincronización terminada · '+result.files+' archivos':
+     result.reason==='telegram'?'Sincronización aplazada por Telegram. Consulta el plazo en Mis archivos.':
+     'Sincronización sin completar. Consulta Mis archivos.';
+    new Notification({title:'Monkey Drive'+(drive?' · '+drive+':':''),body}).show();
+   }
+  }catch(e){diagnosticLog?.record(e,{stage:'notificación'});}
   return result;
  }finally{manualSyncRunning=false;}
 }
@@ -278,7 +300,10 @@ app.whenReady().then(async()=>{
  }
  register('deleteFiles',(paths,id)=>locked(async()=>{
   const c=writableContext(id);
-  const result=await c.dav.deleteSelected((reading,live)=>deleteConfirmed(c,paths,reading,live,false));
+  const result=await c.dav.deleteSelected((reading,live)=>deleteConfirmed(c,paths,reading,live,false),paths).catch(e=>{
+   if(e.message?.startsWith('DELETE_BUSY_'))throw new UserMessage(deleteMessage(e));
+   throw e;
+  });
   return result.cancelled?result:status();
  }));
  register('explorerMove',(sources,destination,id='primary',name)=>locked(async()=>explorerMove(writableContext(id),sources,destination,name)));

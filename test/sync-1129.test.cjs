@@ -81,3 +81,17 @@ test('aviso por unidad distingue espera, aplazamiento y resultado, sin contar me
  assert.match(label('U',{state:'completado',mode:'incremental',scanned:0,skipped:300,files:15,at:Date.now()}),/U: .*actualizado.*15 archivos.*Sin mensajes nuevos/);
  for(const state of ['error','diferida','pendiente'])assert.doesNotMatch(label('T',{state}),/actualizado/);
 });
+
+test('150 minutos de Telegram no bloquean el proceso ni reinician el plazo',async t=>{
+ let attempts=0;
+ const s=await storage(t,{async *iterMessages(){if(!attempts++)throw Error('FLOOD_WAIT_9000');yield {id:8};}});
+ const sync=()=>manualSync(s,{mounted:true,notify:()=>{}});
+ const x=await sync();
+ assert.equal(x.state,'diferida');assert.equal(x.retryAt,9000000);
+ assert.equal((await sync()).retryAt,x.retryAt);assert.equal(attempts,1);
+ const source=await fs.readFile(path.join(__dirname,'../src/desktop/renderer.js'),'utf8');
+ const label=require('node:vm').runInNewContext('('+source.slice(source.indexOf('function syncLabel('),source.indexOf('function syncProgress('))+')',{Date:class extends Date{static now(){return 0;}}});
+ assert.match(label('T',x),/150 min .*hasta las/);
+ s.readCooldown.now=()=>9000001;
+ assert.equal((await sync()).state,'completado');
+});

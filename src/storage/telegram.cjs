@@ -108,11 +108,17 @@ class TelegramStorage{
  async syncChannel({incremental=false,mounting=false,manual=false,onWait,sleep}={}){
  if(this.syncState.state==='sincronizando'||this.importing)return false;
  if(this.queue.committing||!incremental&&(this.busy||this.queue.running)){this.syncState={state:'diferida',reason:'writing',at:this.syncState.at};return false;}
- this.syncState={state:'sincronizando',at:this.syncState.at,scanned:0,waitSeconds:0};
+ this.syncState={state:'sincronizando',background:incremental&&!manual&&!mounting,at:this.syncState.at,scanned:0,waitSeconds:0};
  try{
- const before=this.tree.nodes;const plan=this.syncInventory.plan(incremental,{deferFull:!!this.activity().playbacks}),rows=[];
+ const before=this.tree.nodes;
+ // Incremental history cannot detect an older message deleted outside Monkey Drive.
+ const playing=!!this.activity().playbacks;
+ const reconcile=manual&&!playing&&!this.busy&&!this.queue.running&&!this.writePaths?.size;
+ const plan=this.syncInventory.plan(incremental&&!reconcile,{deferFull:playing}),rows=[];
  this.syncState.mode=plan.full?'completa':'incremental';
- for await(const msg of channelHistory(this,plan,{retry:mounting||manual,onWait,sleep})){if(incremental&&plan.full&&this.activity().playbacks>0){this.syncState={...this.syncState,state:'diferida',reason:'playback'};return false;}rows.push(msg);this.syncState.scanned=rows.length;}
+ for await(const msg of channelHistory(this,plan,{retry:mounting||manual,onWait,sleep})){
+ if(this.syncState.background&&this.tree.nodes!==before)throw Error('SYNC_CONCURRENT');
+ if(incremental&&plan.full&&this.activity().playbacks>0){this.syncState={...this.syncState,state:'diferida',reason:'playback'};return false;}rows.push(msg);this.syncState.scanned=rows.length;}
  const next=this.syncInventory.prepare(plan,rows),messages=[...next.map.values()];
  let result;await this.tree.change(async nodes=>{if(nodes!==before||this.queue.committing||this.importing)throw Error('SYNC_CONCURRENT');result=authoritative(nodes,messages,this.queue.jobs);if(!compatibleSync(nodes,result.nodes,protectedPaths(this)))throw Error('SYNC_CONCURRENT');if(plan.full&&!this.busy&&!this.queue.running&&!this.writePaths?.size&&!this.activity().playbacks)await this.compactIndex(result.nodes,messages);return result.nodes;});this.syncInventory.commit(next);
  // Keep only document IDs for same-channel identity checks, never access hashes.

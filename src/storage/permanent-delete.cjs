@@ -25,12 +25,19 @@ function selection(s,paths){
  return {files,parts};
 }
 function assertSafe(s,plan,queued,reading,active){
- if(!active()||s.readOnly||s.importing||s.queue.paused||s.queue.committing||s.syncState?.state==='sincronizando')throw Error('DELETE_BUSY');
+ const busy=reason=>{throw Error('DELETE_BUSY_'+reason);};
+ if(!active())busy('SESSION');
+ if(s.readOnly)busy('READONLY');
+ if(s.importing)busy('IMPORT');
+ if(s.queue.paused)busy('PAUSED');
+ if(s.queue.committing)busy('COMMIT');
+ // A background scan can only commit against its original tree snapshot.
+ if(s.syncState?.state==='sincronizando'&&!s.syncState.background)busy('SYNC');
  if(plan.files.some(n=>s.tree.get(n.path)!==n))throw Error('DELETE_CHANGED');
- const jobs=[...queued,...s.queue.jobs];
- if(jobs.some(j=>j.parts?.some(p=>plan.parts.has(p.id))))throw Error('DELETE_BUSY');
- const paths=jobs.map(j=>j.path).concat([...reading.keys()]);
- if(paths.some(p=>!p||plan.files.some(n=>overlap(n.path,p))))throw Error('DELETE_BUSY');
+ const conflict=p=>!p||plan.files.some(n=>overlap(n.path,p));
+ if([...reading.keys()].some(conflict))busy('READ');
+ if(queued.some(j=>conflict(j.path)))busy('WINDOWS');
+ if(s.queue.jobs.some(j=>conflict(j.path)||j.parts?.some(p=>plan.parts.has(p.id))))busy('TRANSFER');
 }
 function channelFor(s){
  const peer=s.peer;

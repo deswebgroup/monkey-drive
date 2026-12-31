@@ -215,3 +215,9 @@ Selecciona hasta 200 archivos y pulsa Eliminar o abre el menú del archivo. Conf
 Esta versión reemplaza el envío a la papelera. En Mis archivos, selecciona uno o más archivos de la unidad y pulsa Eliminar. También puedes solicitarlo desde el Explorador de Windows con la unidad montada. Comprueba la unidad y las rutas en la ventana de Monkey Drive. Cancelar es la opción predeterminada. Eliminar definitivamente quita los mensajes del canal de Telegram, incluidos los segmentos del archivo. No se puede deshacer. Afecta a todos los equipos vinculados cuando actualicen el inventario. No elimina copias independientes. No se vacía la papelera anterior. Para recuperar una entrada antigua usa Mover.
 
 Se admiten hasta 100 mensajes por operación. Las carpetas no se borran de forma recursiva. Si aparece un plazo de Telegram, espera sin repetir la acción y sincroniza antes de volver a confirmar. Las restricciones, archivos en uso y permisos insuficientes pueden impedir el borrado.
+
+## Windows 1.1.31 — Eliminar y sincronizar
+
+En Mis archivos selecciona la unidad. El estado indica si el recorrido es automático, completo o incremental, los mensajes revisados y la hora del resultado. Sincronizar en reposo revisa también las eliminaciones realizadas desde Telegram. Durante la reproducción se prioriza el acceso al contenido. Si Telegram aplaza la operación, revisa el tiempo restante y la hora indicada antes de repetirla. La notificación de Windows para solicitudes manuales en segundo plano depende de los permisos del sistema.
+
+Para borrar, selecciona el archivo, pulsa Eliminar y comprueba la ruta antes de confirmar. Es irreversible. Si aparece un bloqueo, el aviso distingue una lectura abierta, una escritura de Windows y una transferencia pendiente. No se programan borrados automáticos.

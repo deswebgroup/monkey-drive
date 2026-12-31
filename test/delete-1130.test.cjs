@@ -100,3 +100,57 @@ test('si el mensaje ya no existe solo se limpia la referencia y si cambia antes 
  await assert.rejects(permanentDelete(s,[other.path],opts),/DELETE_CHANGED/);
  assert.equal(deleted.length,0);
 });
+
+test('la lectura automática no bloquea el borrado ni restaura un mensaje desde un recorrido obsoleto',async t=>{
+ const {s,file,docs,deleted,del}=await fixture(t);
+ const entered=Promise.withResolvers(),resume=Promise.withResolvers();
+ s.client.iterMessages=async function*(){
+  const stale=[...docs.values()].reverse();
+  entered.resolve();await resume.promise;yield* stale;
+ };
+ s.syncInventory.lastFull=-Infinity;
+ const scan=s.syncChannel({incremental:true});
+ await entered.promise;
+ try{assert.deepEqual(await del(),{deleted:1});}finally{resume.resolve();}
+ assert.equal(await scan,false);
+ assert.equal(s.syncState.reason,'writing');
+ assert.equal(s.tree.get(file.path),undefined);
+ assert.equal(s.syncInventory.items.has(5),false);
+ assert.deepEqual(deleted,[[5]]);
+ assert.ok(await s.syncChannel({incremental:true}));
+ assert.equal(s.tree.get(file.path),undefined);
+});
+test('bloqueos identificables antes y después de la confirmación',async t=>{
+ const {s,file,opts,deleted,del}=await fixture(t);
+ opts.queue=async()=>[{path:file.path}];
+ await assert.rejects(del(),/DELETE_BUSY_WINDOWS/);
+ opts.queue=async()=>[];
+ s.queue.jobs=[{path:'otro.mkv',parts:[{id:5}]}];
+ await assert.rejects(del(),/DELETE_BUSY_TRANSFER/);
+ s.queue.jobs=[];
+ opts.confirm=async()=>{opts.reading.set(file.path,1);return true;};
+ await assert.rejects(del(),/DELETE_BUSY_READ/);
+ assert.deepEqual(deleted,[]);
+});
+test('sincronización manual en reposo detecta una eliminación externa aunque el último recorrido sea reciente',async t=>{
+ const {s,file,docs,deleted}=await fixture(t);
+ docs.delete(5);
+ s.client.iterMessages=async function*(peer,options){
+  assert.equal(options.minId,undefined);yield* docs.values();
+ };
+ assert.ok(await s.syncChannel({incremental:true,manual:true}));
+ assert.equal(s.syncState.mode,'completa');
+ assert.equal(s.tree.get(file.path),undefined);
+ assert.deepEqual(deleted,[]);
+});
+test('una lectura nueva no entra entre la confirmación y el borrado de esa ruta',async t=>{
+ const {s,file}=await fixture(t);
+ const dav=await startDav(s);t.after(()=>dav.stop());
+ const url=dav.url+'/'+file.path.split('/').map(encodeURIComponent).join('/');
+ const headers={Authorization:'Basic '+Buffer.from('monkey:'+dav.secret).toString('base64')};
+ s.read=async function*(){yield Buffer.alloc(8);};
+ await dav.deleteSelected(async()=>{
+  assert.equal((await fetch(url,{headers})).status,503);
+ },[file.path]);
+ assert.equal((await fetch(url,{headers})).status,200);
+});
