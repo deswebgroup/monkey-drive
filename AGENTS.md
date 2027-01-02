@@ -14,10 +14,9 @@ Repositorio **deswebgroup/monkey-drive** · rama **main**. No confundir con monk
 ## Cómo se relacionan los equipos
 
 - El **Lenovo con Windows** ejecuta Plex Media Server. Plex lee las bibliotecas locales y puede acceder a Monkey Drive mediante la letra configurada, habitualmente T:. Comprueba que la sesión que ejecuta Plex vea la unidad después de reiniciar.
-- El operador sitúa **Tuner** en el Lenovo para pruebas de canales 24/7 y listas IPTV autorizadas. Antes de intervenir, verifica allí el nombre exacto del software (posible Tunarr), versión, puerto, origen y enlace con Plex. La instalación local y una parrilla en emisión son estados distintos. No des por validada la integración.
 - **Monkey Drive** proporciona archivos bajo demanda desde Telegram. El All-in-One se dedica a cargas y el PC de trabajo a seguimiento y reproducción, según el operador. Prioriza la reproducción del Lenovo.
-- **Monkey Cloud** administra accesos desde la VPS y consulta Plex por una conexión privada. Los archivos y el tráfico de reproducción de Drive permanecen fuera de la VPS. No montes T: en Cloud ni traslades medios. Mantén separados almacenamiento, permisos comerciales y programación de canales.
-- Si falla una reproducción, comprueba primero la lectura de la ruta desde el Lenovo, luego la reproducción directa en Plex y después los permisos de la cuenta. Si solo falla un canal, revisa su fuente y programación local. Evita cambios de saldo, invitaciones o reconstrucciones de índices como prueba.
+- **Monkey Cloud** administra accesos desde la VPS y consulta Plex por una conexión privada. Los archivos y el tráfico de reproducción de Drive permanecen fuera de la VPS. No montes T: en Cloud ni traslades medios. Mantén separados el almacenamiento y los permisos comerciales.
+- Si falla una reproducción, comprueba primero la lectura de la ruta desde el Lenovo, luego la reproducción directa en Plex y después los permisos de la cuenta. Evita cambios de saldo, invitaciones o reconstrucciones de índices como prueba.
 
 ## Qué leer y dónde intervenir
 
