@@ -1,5 +1,11 @@
 # Monkey Drive 1.1
 
+## Índice para la IA · Windows 1.1.32 · 01/01/27
+
+Leer [AGENTS.md](AGENTS.md), [Continuidad](docs/CONTINUIDAD.md), [Arquitectura](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md) y [Motor Plex](docs/PLEX_ENGINE.md) hasta el final. Verificar package.json, Releases y versión instalada por separado. Las notas de versiones previas son históricas.
+
+La espera al publicar el índice ya no detiene por sí sola la lectura de vídeo. En el Lenovo mantener activa la prioridad Plex. Actualizar sin reproducciones ni escrituras activas, conservar los datos y validar dos capítulos consecutivos desde T:. Consultar Diagnóstico si continúa la espera.
+
 **PRIORIDAD VIGENTE:** congelación de nuevas funcionalidades hasta validar Monkey Backup y puntos de control. Ver [Roadmap](docs/ROADMAP.md) y [Continuidad](docs/CONTINUIDAD.md).
 
 **Continuidad vigente (29/12/2026):** consultar la validación operativa y próxima etapa Recovery & Integrity al final de este documento y en [Roadmap](docs/ROADMAP.md). Las notas de versiones anteriores son históricas.

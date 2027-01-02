@@ -2,12 +2,29 @@
 const BLOCK=512*1024;
 class ReadPool{
  constructor(max=12){this.max=max;this.active=0;this.activeBackground=0;this.backgroundLimit=Infinity;this.waiting=[];}
- async run(fn,signal,{background=false}={}){signal?.throwIfAborted();await new Promise((resolve,reject)=>{
- const item={background,start:()=>{signal?.removeEventListener('abort',abort);this.active++;if(background)this.activeBackground++;resolve();}};
+ async run(fn,signal,{background=false,prefetch=false}={}){signal?.throwIfAborted();await new Promise((resolve,reject)=>{
+ const item={background,prefetch,start:()=>{signal?.removeEventListener('abort',abort);this.active++;if(background)this.activeBackground++;resolve();}};
  const abort=()=>{const i=this.waiting.indexOf(item);if(i>=0){this.waiting.splice(i,1);reject(signal.reason);}};
  this.waiting.push(item);signal?.addEventListener('abort',abort,{once:true});this.pump();
  });try{signal?.throwIfAborted();return await fn();}finally{this.active--;if(background)this.activeBackground--;this.pump();}}
- pump(){while(this.active<this.max&&this.waiting.length){const i=this.waiting.findIndex(x=>!x.background);if(i<0&&this.activeBackground>=this.backgroundLimit)break;this.waiting.splice(i<0?0:i,1)[0].start();}}
+ pump(){
+  while(this.active<this.max&&this.waiting.length){
+   // Reserve two of twelve slots for first blocks and seeks. Even a reduced
+   // pool must always admit at least one continuing reader.
+   let i=this.waiting.findIndex(x=>!x.background&&!x.prefetch);
+   const reserve=this.max>=6?2:this.max>=2?1:0;
+   if(i<0){
+    i=this.waiting.findIndex(x=>!x.background);
+    if(i>=0 && this.active>=this.max-reserve)break;
+    if(i<0){
+     if(this.activeBackground>=this.backgroundLimit ||
+       (Number.isFinite(this.backgroundLimit)&&this.backgroundLimit<this.max&&this.active>=this.max-reserve))break;
+     i=0;
+    }
+   }
+   this.waiting.splice(i,1)[0].start();
+  }
+ }
 }
 async function* orderedRange({lo,hi,size,load,signal,width=4,continuous=false,drain=true}){
  if(!Number.isSafeInteger(lo)||!Number.isSafeInteger(hi)||lo<0||hi<lo||hi>=size)throw Error('Rango inválido');

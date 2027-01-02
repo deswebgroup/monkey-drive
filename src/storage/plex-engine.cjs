@@ -26,11 +26,36 @@ async function recoverRead(fn,cooldown,signal,{now=Date.now,sleep=ms=>delay(ms,u
   }
  }
 }
-// Shared loads must not inherit the first HTTP reader's cancellation.
-// Network calls already running retain their pool slot until they actually settle.
+// Each shared load belongs to all its consumers, not to the first HTTP request.
+// An abandoned read cannot launch queued RPCs or retries. In-flight RPCs keep
+// their real pool slots until they settle.
+const consumers=new WeakMap();
 function playbackBlock(cache,key,load,signal){
+ signal?.throwIfAborted();
  const consumer=AbortSignal.timeout(CONSUMER_TIMEOUT);
  const combined=signal?AbortSignal.any([signal,consumer]):consumer;
- return abortable(cache.get(key,()=>{const deadline=AbortSignal.timeout(BLOCK_TIMEOUT);return abortable(load(deadline),deadline);}),combined);
+ if(!consumers.has(cache))consumers.set(cache,new Map());
+ const group=consumers.get(cache);
+ let entry=group.get(key);
+ if(!entry){
+  entry={count:0,controller:new AbortController()};
+  group.set(key,entry);
+ }
+ entry.count++;
+ const result=cache.get(key,()=>{
+  const deadline=AbortSignal.any([entry.controller.signal,AbortSignal.timeout(BLOCK_TIMEOUT)]);
+  deadline.throwIfAborted();
+  return abortable(load(deadline),deadline);
+ });
+ const pending=cache.pending.get(key);
+ return abortable(result,combined).finally(()=>{
+  if(--entry.count===0){
+   group.delete(key);
+   if(pending && cache.pending.get(key)===pending){
+    cache.pending.delete(key);
+    entry.controller.abort();
+   }
+  }
+ });
 }
 module.exports={WAIT_BUDGET,BLOCK_TIMEOUT,CONSUMER_TIMEOUT,DAV_IDLE,RAM_CACHE,width,recoverRead,playbackBlock,abortable};
